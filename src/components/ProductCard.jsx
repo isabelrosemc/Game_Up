@@ -5,8 +5,10 @@ import { precioConOferta } from '../utils/productos'
 
 export default function ProductCard({ producto }) {
   const { agregar } = useCarrito()
-  const estrellas = '★'.repeat(producto.rating) + '☆'.repeat(5 - producto.rating)
+  const ratingNum = Math.min(Math.max(Number(producto.rating) || 0, 0), 5)
+  const estrellas = '★'.repeat(ratingNum) + '☆'.repeat(5 - ratingNum)
   const oferta = Number(producto.descuentoOferta) > 0
+  const stockNum = Number(producto.stock) || 0
 
   return (
     <article className="product-card">
@@ -19,8 +21,8 @@ export default function ProductCard({ producto }) {
       {oferta && <span className="etiqueta-oferta">-{producto.descuentoOferta}% OFERTA</span>}
       <h3 className="product-title">{producto.nombre}</h3>
       <p className="product-rating">{estrellas}</p>
-      <p className={producto.stock > 0 ? 'product-stock' : 'product-stock sin-stock'}>
-        {producto.stock > 0 ? `Stock: ${producto.stock}` : 'Sin stock'}
+      <p className={stockNum > 0 ? 'product-stock' : 'product-stock sin-stock'}>
+        {stockNum > 0 ? `Stock: ${stockNum}` : 'Sin stock'}
       </p>
       <div className="product-footer">
         <div>
@@ -30,9 +32,13 @@ export default function ProductCard({ producto }) {
       </div>
       <div className="acciones-producto">
         <Link to={`/productos/${producto.codigo}`} className="btn-add btn-agregar">Ver más</Link>
-        <button type="button" className="btn-add btn-agregar" disabled={producto.stock <= 0}
-          onClick={() => agregar(producto)}>
-          {producto.stock > 0 ? 'Agregar al carrito' : 'Agotado'}
+        <button
+          type="button"
+          className="btn-add btn-agregar"
+          disabled={stockNum <= 0}
+          onClick={() => agregar(producto)}
+        >
+          {stockNum > 0 ? 'Agregar al carrito' : 'Agotado'}
         </button>
       </div>
     </article>

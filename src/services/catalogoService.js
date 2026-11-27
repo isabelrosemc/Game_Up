@@ -1,17 +1,20 @@
 import api from './api';
 
 function normalizarProducto(p) {
+  const categoriaTexto =
+    typeof p.categoria === 'object'
+      ? p.categoria?.nombre ?? ''
+      : p.categoria ?? ''
+
   return {
     ...p,
-    categoriaNombre:
-      typeof p.categoria === 'object'
-        ? p.categoria?.nombre ?? ''
-        : p.categoria ?? '',
+    categoria: categoriaTexto,
+    categoriaNombre: categoriaTexto,
     categoriaId:
       typeof p.categoria === 'object'
         ? p.categoria?.id ?? null
         : p.categoriaId ?? null,
-  };
+  }
 }
 
 export async function listarCategorias() {

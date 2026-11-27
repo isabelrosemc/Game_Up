@@ -1,9 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductCard from '../../components/ProductCard'
 import ImpactBanner from '../../components/ImpactBanner'
+import { listarProductos } from '../../services/catalogoService'
 import { obtenerProductos } from '../../utils/productos'
 
-// Tarjetas de categoría. `categoria` es el nombre exacto que usa el catálogo para filtrar.
 const categoriasHome = [
   { nombre: 'Juegos de Mesa', categoria: 'Juegos de Mesa', detalle: 'Estrategia y rol', img: '/img/img-index1/mesa.jpg', alt: 'Caja de juego de mesa' },
   { nombre: 'Accesorios', categoria: 'Accesorios', detalle: 'Headsets y micrófonos', img: '/img/img-index1/mic.jpg', alt: 'imagen de micrófono gamer' },
@@ -16,8 +17,28 @@ const categoriasHome = [
 ]
 
 export default function Home() {
-  // Destacados actuales (incluye los cambios realizados en administración).
-  const destacados = obtenerProductos().filter((producto) => producto.rating === 5).slice(0, 3)
+  const [productos, setProductos] = useState(() => obtenerProductos())
+
+  useEffect(() => {
+    let activo = true
+
+    listarProductos()
+      .then((datosApi) => {
+        if (!activo || !Array.isArray(datosApi) || datosApi.length === 0) return
+        setProductos(datosApi)
+      })
+      .catch(() => {
+        // Mantiene los productos locales si la API aún no responde
+      })
+
+    return () => {
+      activo = false
+    }
+  }, [])
+
+  const destacados = productos
+    .filter((producto) => Number(producto.rating) === 5)
+    .slice(0, 3)
 
   return (
     <main className="main-container">
@@ -84,7 +105,7 @@ export default function Home() {
 
         <div className="products-grid">
           {destacados.map((producto) => (
-            <ProductCard key={producto.codigo} producto={producto} />
+            <ProductCard key={producto.codigo || producto.id} producto={producto} />
           ))}
         </div>
       </section>
