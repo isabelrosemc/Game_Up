@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProductCard from '../../components/ProductCard'
+import { listarProductos } from '../../services/catalogoService'
 import { obtenerProductos, precioConOferta } from '../../utils/productos'
 import { useCarrito } from '../../context/CarritoContext'
 import { formatearPrecio } from '../../utils/formato'
@@ -13,7 +14,30 @@ export default function DetalleProducto() {
 
   const { agregar } = useCarrito()
   const [cantidad, setCantidad] = useState(1)
-  const todos = obtenerProductos()
+  const [todos, setTodos] = useState(() => obtenerProductos())
+
+  useEffect(() => {
+    let activo = true
+
+    listarProductos()
+      .then((datosApi) => {
+        if (!activo || !Array.isArray(datosApi) || datosApi.length === 0) return
+        setTodos(datosApi)
+      })
+      .catch(() => {
+        // Si el backend no responde o falta CORS, mantiene el respaldo local
+      })
+
+    return () => {
+      activo = false
+    }
+  }, [])
+
+  // Reinicia la cantidad seleccionada al cambiar de producto en la URL
+  useEffect(() => {
+    setCantidad(1)
+  }, [codigo])
+
   const producto = todos.find((item) => item.codigo === codigo)
   const otros = todos.filter((item) => item.codigo !== codigo)
   const relacionados = [
@@ -34,9 +58,15 @@ export default function DetalleProducto() {
     )
   }
 
+  const stockNum = Number(producto.stock) || 0
+  const categoriaTexto =
+    typeof producto.categoria === 'object'
+      ? producto.categoria?.nombre || ''
+      : producto.categoria || ''
+
   // Opciones del selector: de 1 hasta el stock disponible (máximo 5)
   const opcionesCantidad = Array.from(
-    { length: Math.min(producto.stock, MAX_CANTIDAD) },
+    { length: Math.min(stockNum, MAX_CANTIDAD) },
     (_, indice) => indice + 1,
   )
 
@@ -45,7 +75,7 @@ export default function DetalleProducto() {
       <nav className="breadcrumb" aria-label="Ruta de navegación">
         <Link to="/">Home</Link>
         <span className="breadcrumb-separador">&gt;</span>
-        <Link to="/productos">{producto.categoria}</Link>
+        <Link to="/productos">{categoriaTexto}</Link>
         <span className="breadcrumb-separador">&gt;</span>
         <span className="breadcrumb-actual">{producto.nombre}</span>
       </nav>
@@ -60,7 +90,7 @@ export default function DetalleProducto() {
         </div>
 
         <div className="detalle-producto__info">
-          <span className="section-tag">{producto.categoria.toUpperCase()} / {producto.codigo}</span>
+          <span className="section-tag">{categoriaTexto.toUpperCase()} / {producto.codigo}</span>
           <div className="detalle-producto__encabezado">
             <h1 className="detalle-producto__titulo">{producto.nombre}</h1>
             <div>
@@ -78,8 +108,8 @@ export default function DetalleProducto() {
             <p className="detalle-producto__descripcion">{producto.descripcion}</p>
           )}
 
-          <p className={producto.stock > 0 ? 'product-stock' : 'product-stock sin-stock'}>
-            {producto.stock > 0 ? `Stock disponible: ${producto.stock}` : 'Sin stock'}
+          <p className={stockNum > 0 ? 'product-stock' : 'product-stock sin-stock'}>
+            {stockNum > 0 ? `Stock disponible: ${stockNum}` : 'Sin stock'}
           </p>
 
           <div className="detalle-producto__cantidad">
@@ -89,7 +119,7 @@ export default function DetalleProducto() {
               name="cantidad"
               value={cantidad}
               onChange={(evento) => setCantidad(Number(evento.target.value))}
-              disabled={producto.stock === 0}
+              disabled={stockNum === 0}
             >
               {opcionesCantidad.map((numero) => (
                 <option key={numero} value={numero}>{numero}</option>
@@ -100,10 +130,10 @@ export default function DetalleProducto() {
           <button
             type="button"
             className="btn-add detalle-producto__boton-agregar"
-            disabled={producto.stock === 0}
+            disabled={stockNum === 0}
             onClick={() => agregar(producto, cantidad)}
           >
-            {producto.stock > 0 ? 'Añadir al carrito' : 'Sin stock'}
+            {stockNum > 0 ? 'Añadir al carrito' : 'Sin stock'}
           </button>
         </div>
       </section>
