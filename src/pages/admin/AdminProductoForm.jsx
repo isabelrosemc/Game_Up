@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { categorias } from '../../data/categorias'
+import { categorias as categoriasLocales } from '../../data/categorias'
 import { obtenerProductos, guardarProductos } from '../../utils/productos'
+import {
+  listarCategorias,
+  listarProductos,
+  crearProducto,
+  actualizarProducto,
+} from '../../services/catalogoService'
 
 const VACIO = {
   codigo: '', nombre: '', categoria: '', precio: '', stock: '',
@@ -12,9 +18,75 @@ export default function AdminProductoForm() {
   const { codigo } = useParams()
   const navegar = useNavigate()
   const editando = Boolean(codigo)
-  const original = obtenerProductos().find((producto) => producto.codigo === codigo)
-  const [valores, setValores] = useState(original || VACIO)
+
+  const [productosBase, setProductosBase] = useState(() => obtenerProductos())
+  const [categoriasApi, setCategoriasApi] = useState([])
+  const [valores, setValores] = useState(() => {
+    const prod = obtenerProductos().find((item) => item.codigo === codigo)
+    if (!prod) return VACIO
+    return {
+      ...VACIO,
+      ...prod,
+      categoria:
+        typeof prod.categoria === 'object'
+          ? prod.categoria?.nombre || ''
+          : prod.categoria || '',
+    }
+  })
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let activo = true
+
+    listarProductos()
+      .then((datosApi) => {
+        if (!activo || !Array.isArray(datosApi) || datosApi.length === 0) return
+        setProductosBase(datosApi)
+        if (editando) {
+          const encontrado = datosApi.find((item) => item.codigo === codigo)
+          if (encontrado) {
+            setValores((prev) => ({
+              ...prev,
+              ...encontrado,
+              categoria:
+                typeof encontrado.categoria === 'object'
+                  ? encontrado.categoria?.nombre || ''
+                  : encontrado.categoria || prev.categoria,
+            }))
+          }
+        }
+      })
+      .catch(() => {})
+
+    listarCategorias()
+      .then((cats) => {
+        if (!activo || !Array.isArray(cats)) return
+        setCategoriasApi(cats)
+      })
+      .catch(() => {})
+
+    return () => {
+      activo = false
+    }
+  }, [codigo, editando])
+
+  const listaCategorias = (() => {
+    const nombresApi = categoriasApi
+      .map((c) => (typeof c === 'string' ? c : c?.nombre))
+      .filter(Boolean)
+    return Array.from(new Set([...categoriasLocales, ...nombresApi]))
+  })()
+
+  function resolverCategoriaId(nombreCat) {
+    const match = categoriasApi.find(
+      (c) => typeof c === 'object' && c?.nombre === nombreCat
+    )
+    if (match?.id != null) return match.id
+    const idx = listaCategorias.indexOf(nombreCat)
+    return idx >= 0 ? idx + 1 : 1
+  }
+
+  const original = productosBase.find((producto) => producto.codigo === codigo)
 
   function cambiar(evento) {
     setValores({ ...valores, [evento.target.name]: evento.target.value })
@@ -23,21 +95,23 @@ export default function AdminProductoForm() {
 
   function guardar(evento) {
     evento.preventDefault()
-    const productos = obtenerProductos()
+    const actuales = obtenerProductos()
+
     const nuevo = {
       ...valores,
       codigo: valores.codigo.trim().toUpperCase(),
       nombre: valores.nombre.trim(),
-      descripcion: valores.descripcion.trim(),
+      descripcion: (valores.descripcion || '').trim(),
       precio: Number(valores.precio),
       stock: Number(valores.stock),
       stockCritico: Number(valores.stockCritico),
       rating: Number(valores.rating),
       descuentoOferta: Number(valores.descuentoOferta),
-      imagen: valores.imagen.trim(),
+      imagen: (valores.imagen || '').trim(),
+      categoriaId: resolverCategoriaId(valores.categoria),
     }
 
-    if (!nuevo.codigo || !nuevo.nombre || !categorias.includes(nuevo.categoria)) {
+    if (!nuevo.codigo || !nuevo.nombre || !listaCategorias.includes(nuevo.categoria)) {
       setError('Completa código, nombre y categoría correctamente.')
       return
     }
@@ -50,13 +124,24 @@ export default function AdminProductoForm() {
       setError('La oferta debe ser un porcentaje entre 0 y 90. Usa 0 si no tiene oferta.')
       return
     }
-    if (productos.some((item) => item.codigo === nuevo.codigo && !editando)) {
+    if (actuales.some((item) => item.codigo === nuevo.codigo && !editando)) {
       setError('Ya existe un producto con ese código.')
       return
     }
-    guardarProductos(editando
-      ? productos.map((item) => item.codigo === codigo ? nuevo : item)
-      : [...productos, nuevo])
+
+    const actualizados = editando
+      ? actuales.map((item) => (item.codigo === codigo ? nuevo : item))
+      : [...actuales, nuevo]
+
+    guardarProductos(actualizados)
+    setProductosBase(actualizados)
+
+    if (editando) {
+      actualizarProducto(original?.id ?? codigo, nuevo).catch(() => {})
+    } else {
+      crearProducto(nuevo).catch(() => {})
+    }
+
     navegar('/admin/productos')
   }
 
@@ -82,7 +167,7 @@ export default function AdminProductoForm() {
           <select className="form-select" id="categoria" name="categoria" value={valores.categoria}
             onChange={cambiar} required>
             <option value="">Seleccione una categoría</option>
-            {categorias.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            {listaCategorias.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
           </select>
         </div>
         <div className="col-md-6">
