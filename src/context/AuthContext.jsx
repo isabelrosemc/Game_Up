@@ -2,10 +2,8 @@ import { createContext, useContext, useState } from 'react'
 
 const CLAVE_SESION = 'levelup_sesion'
 
-// Igual que el carrito: una "caja compartida" para saber qué usuario inició sesión.
 const AuthContext = createContext(null)
 
-// Lee la sesión guardada (si no hay, nadie ha iniciado sesión)
 function leerSesion() {
   try {
     const guardada = localStorage.getItem(CLAVE_SESION) ?? sessionStorage.getItem(CLAVE_SESION)
@@ -15,14 +13,22 @@ function leerSesion() {
   }
 }
 
+export function obtenerTokenSesion() {
+  const sesion = leerSesion()
+  return sesion?.token ?? sesion?.accessToken ?? sesion?.jwt ?? null
+}
+
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(leerSesion)
 
-  // Inicia sesión. Si "recordar" es true se guarda en localStorage (dura aunque cierres el navegador);
-  // si es false, en sessionStorage (se borra al cerrar la pestaña).
   const iniciarSesion = (datosUsuario, recordar = true) => {
     const sesion = { ...datosUsuario }
-    delete sesion.contrasena // la contraseña nunca se guarda en la sesión
+    delete sesion.contrasena
+
+    if (!sesion.token && (sesion.accessToken || sesion.jwt)) {
+      sesion.token = sesion.accessToken ?? sesion.jwt
+    }
+
     localStorage.removeItem(CLAVE_SESION)
     sessionStorage.removeItem(CLAVE_SESION)
     const almacen = recordar ? localStorage : sessionStorage
@@ -36,16 +42,16 @@ export function AuthProvider({ children }) {
     setUsuario(null)
   }
 
-  const esAdmin = usuario?.tipoUsuario === 'Administrador'
+  const token = usuario?.token ?? null
+  const esAdmin = usuario?.tipoUsuario === 'Administrador' || usuario?.rol === 'ADMINISTRADOR'
 
   return (
-    <AuthContext.Provider value={{ usuario, esAdmin, iniciarSesion, cerrarSesion }}>
+    <AuthContext.Provider value={{ usuario, token, esAdmin, iniciarSesion, cerrarSesion }}>
       {children}
     </AuthContext.Provider>
   )
 }
 
-// Hook para usar la sesión desde cualquier componente: const { usuario } = useAuth()
 export function useAuth() {
   const contexto = useContext(AuthContext)
   if (!contexto) {
