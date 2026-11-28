@@ -17,21 +17,29 @@ export default function Navbar() {
   // Estado: ¿está abierto el menú en pantallas pequeñas?
   const [abierto, setAbierto] = useState(false)
   const { cantidadTotal } = useCarrito()
-  const { usuario, esAdmin, cerrarSesion } = useAuth()
+  const { usuario, esAdmin, esVendedor, cerrarSesion } = useAuth()
   const navegar = useNavigate()
+
   const cerrarMenu = () => setAbierto(false)
+
   const salir = () => {
     cerrarSesion()
     cerrarMenu()
     navegar('/')
   }
 
+  const nombreVisible = usuario?.nombre || usuario?.nombreCompleto || usuario?.correo || 'Usuario'
+
   return (
     <header className="main-header">
       <div className="header-container">
         <div className="logo">
           <Link to="/" onClick={cerrarMenu}>
-            <img className="img-box img-s" src="/img/img-index/logo.png" alt="Level-Up Gamer Logo" />
+            <img
+              className="img-box img-s"
+              src="/img/img-index/logo.png"
+              alt="Level-Up Gamer Logo"
+            />
           </Link>
         </div>
 
@@ -41,7 +49,7 @@ export default function Navbar() {
           aria-controls="menu-principal"
           aria-expanded={abierto}
           aria-label="Mostrar u ocultar menú"
-          onClick={() => setAbierto(!abierto)}
+          onClick={() => setAbierto((prev) => !prev)}
         >
           ☰
         </button>
@@ -69,15 +77,33 @@ export default function Navbar() {
               🛒
               {cantidadTotal > 0 && <span className="cart-count">{cantidadTotal}</span>}
             </Link>
+
             {usuario ? (
               <>
-                <span className="user-name">Hola, {usuario.nombre}</span>
-                {esAdmin && <Link to="/admin" onClick={cerrarMenu}>Administración</Link>}
-                <button type="button" className="btn-add" onClick={salir}>Salir</button>
+                <span className="user-name">Hola, {nombreVisible}</span>
+                {esVendedor && !esAdmin && (
+                  <span className="role-badge">Vendedor</span>
+                )}
+                {esAdmin && (
+                  <Link to="/admin" onClick={cerrarMenu}>
+                    Administración
+                  </Link>
+                )}
+                <button type="button" className="btn-add" onClick={salir}>
+                  Salir
+                </button>
               </>
             ) : (
-              <Link to="/login" className="user-icon" aria-label="Mi cuenta" onClick={cerrarMenu}>👤</Link>
+              <Link
+                to="/login"
+                className="user-icon"
+                aria-label="Mi cuenta"
+                onClick={cerrarMenu}
+              >
+                👤
+              </Link>
             )}
+
             <div className="points-badge">0 PTS - Mi Cuenta</div>
           </div>
         </div>

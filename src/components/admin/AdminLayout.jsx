@@ -6,7 +6,7 @@ import '../../styles/lista-admin.css'
 import '../../styles/producto-usuario.css'
 
 export default function AdminLayout() {
-  const { esAdmin, cerrarSesion } = useAuth()
+  const { usuario, rol, esAdmin, cerrarSesion } = useAuth()
 
   if (!esAdmin) {
     return (
@@ -18,6 +18,8 @@ export default function AdminLayout() {
     )
   }
 
+  const etiquetaRol = rol || usuario?.tipoUsuario || 'ADMINISTRADOR'
+
   return (
     <div className="admin-layout" data-bs-theme="dark">
       <aside className="admin-sidebar">
@@ -28,9 +30,12 @@ export default function AdminLayout() {
               alt="Level-Up Gamer"
             />
           </Link>
+          {etiquetaRol && (
+            <span className="admin-sidebar__rol">{etiquetaRol}</span>
+          )}
         </div>
 
-        <nav className="admin-nav">
+        <nav className="admin-nav" aria-label="Navegación de administración">
           <ul>
             <li>
               <NavLink to="/admin" end>
@@ -52,7 +57,9 @@ export default function AdminLayout() {
 
         <div className="admin-sidebar__pie">
           <Link to="/">Volver a la tienda</Link>
-          <Link to="/login" onClick={cerrarSesion}>Cerrar sesión</Link>
+          <Link to="/login" onClick={cerrarSesion}>
+            Cerrar sesión
+          </Link>
         </div>
       </aside>
 
