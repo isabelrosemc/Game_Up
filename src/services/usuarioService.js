@@ -10,7 +10,21 @@ export async function obtenerUsuarioPorId(id) {
   return data
 }
 
+export async function crearUsuario(datosUsuario) {
+  const { data } = await api.post('/usuarios', datosUsuario)
+  return data
+}
+
+export async function actualizarUsuario(id, datosUsuario) {
+  const { data } = await api.put(`/usuarios/${id}`, datosUsuario)
+  return data
+}
+
 export async function actualizarRolUsuario(id, rol) {
   const { data } = await api.put(`/usuarios/${id}/rol`, { rol })
   return data
+}
+
+export async function eliminarUsuario(id) {
+  await api.delete(`/usuarios/${id}`)
 }

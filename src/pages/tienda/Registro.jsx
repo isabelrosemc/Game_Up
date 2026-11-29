@@ -120,6 +120,7 @@ export default function Registro() {
 
     setEnviando(true)
     setError('')
+    setMensaje('')
 
     try {
       await guardarUsuario({

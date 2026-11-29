@@ -1,13 +1,22 @@
-
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import FormField from '../../components/FormField'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
-import { obtenerUsuarios, guardarUsuarios } from '../../utils/usuarios'
+import {
+  listarUsuarios,
+  obtenerUsuarioPorId,
+  crearUsuario,
+  actualizarUsuario,
+} from '../../services/usuarioService'
 import { COMUNAS_POR_REGION } from '../../data/regiones'
-import { normalizarRun, calcularEdad, runValido } from '../../utils/validacionesUsuario'
+import {
+  normalizarRun,
+  calcularEdad,
+  runValido,
+} from '../../utils/validacionesUsuario'
 
 const VALORES_INICIALES = {
+  id: null,
   run: '',
   tipoUsuario: 'Cliente',
   nombre: '',
@@ -20,33 +29,125 @@ const VALORES_INICIALES = {
   direccion: '',
 }
 
+const DOMINIOS_PERMITIDOS = [
+  '@duoc.cl',
+  '@profesor.duoc.cl',
+  '@gmail.com',
+  '@levelupgamer.test',
+]
+
+function aRolBackend(tipoUsuario) {
+  const valor = String(tipoUsuario ?? '').trim().toUpperCase()
+  if (valor === 'ADMINISTRADOR' || valor === 'ADMIN') return 'ADMINISTRADOR'
+  if (valor === 'VENDEDOR') return 'VENDEDOR'
+  return 'CLIENTE'
+}
+
+function aTipoFormulario(rol) {
+  const valor = String(rol ?? '').trim().toUpperCase()
+  if (valor === 'ADMINISTRADOR' || valor === 'ADMIN') return 'Administrador'
+  if (valor === 'VENDEDOR') return 'Vendedor'
+  return 'Cliente'
+}
+
+function normalizarRegionFormulario(regionRaw, regionesDisponibles) {
+  const limpia = String(regionRaw ?? '').trim()
+  if (!limpia) return ''
+  if (regionesDisponibles.includes(limpia)) return limpia
+
+  const minuscula = limpia.toLowerCase()
+  if (minuscula === 'santiago' || minuscula === 'metropolitana') {
+    const rm = regionesDisponibles.find((r) =>
+      r.toLowerCase().includes('metropolitana')
+    )
+    if (rm) return rm
+  }
+
+  const coincidencia = regionesDisponibles.find(
+    (r) => r.toLowerCase() === minuscula
+  )
+  return coincidencia ?? ''
+}
+
 export default function AdminUsuarioForm() {
   const { run } = useParams()
   const navigate = useNavigate()
   const editando = Boolean(run)
 
   const [formulario, setFormulario] = useState(VALORES_INICIALES)
+  const [usuariosExistentes, setUsuariosExistentes] = useState([])
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
-    if (!editando) return
+    let activo = true
+    const regionesDisponibles = Object.keys(COMUNAS_POR_REGION)
 
-    const usuario = obtenerUsuarios().find(
-      (item) => normalizarRun(item.run) === normalizarRun(decodeURIComponent(run))
-    )
+    listarUsuarios()
+      .then((lista) => {
+        if (activo) setUsuariosExistentes(lista)
+      })
+      .catch(() => {
+        // La validación del backend cubrirá duplicados si falla la carga previa
+      })
 
-    if (!usuario) {
-      setErrorGeneral('No se encontró el usuario que quieres editar.')
-      return
+    if (!editando) return () => { activo = false }
+
+    const paramDecodificado = decodeURIComponent(run)
+
+    const cargarUsuarioEdicion = async () => {
+      try {
+        let usuario = null
+        if (/^\d+$/.test(paramDecodificado)) {
+          usuario = await obtenerUsuarioPorId(paramDecodificado)
+        } else {
+          const lista = await listarUsuarios()
+          if (activo) setUsuariosExistentes(lista)
+          usuario = lista.find(
+            (item) => normalizarRun(item.run) === normalizarRun(paramDecodificado)
+          )
+        }
+
+        if (!activo) return
+
+        if (!usuario) {
+          setErrorGeneral('No se encontró el usuario que quieres editar.')
+          return
+        }
+
+        const regionNormalizada = normalizarRegionFormulario(
+          usuario.region,
+          regionesDisponibles
+        )
+        const comunasRegion = COMUNAS_POR_REGION[regionNormalizada] || []
+        const comunaNormalizada = comunasRegion.includes(usuario.comuna)
+          ? usuario.comuna
+          : ''
+
+        setFormulario({
+          ...VALORES_INICIALES,
+          ...usuario,
+          id: usuario.id ?? null,
+          run: usuario.run ?? '',
+          tipoUsuario: aTipoFormulario(usuario.rol ?? usuario.tipoUsuario),
+          correo: usuario.correo ?? usuario.email ?? '',
+          region: regionNormalizada,
+          comuna: comunaNormalizada,
+          contrasena: '',
+        })
+      } catch {
+        if (activo) {
+          setErrorGeneral('No se pudo cargar el usuario para editar.')
+        }
+      }
     }
 
-    setFormulario({
-      ...VALORES_INICIALES,
-      ...usuario,
-      run: usuario.run,
-      contrasena: '',
-    })
+    cargarUsuarioEdicion()
+
+    return () => {
+      activo = false
+    }
   }, [editando, run])
 
   function manejarCambio(evento) {
@@ -75,49 +176,68 @@ export default function AdminUsuarioForm() {
       nuevosErrores.run = 'Ingresa un RUN válido, incluido su dígito verificador.'
     }
 
-    const usuarios = obtenerUsuarios()
-    const duplicado = usuarios.some(
-      (usuario) =>
-        normalizarRun(usuario.run) === runNormalizado &&
-        normalizarRun(usuario.run) !== normalizarRun(run || '')
-    )
+    const duplicadoRun = usuariosExistentes.some((usuario) => {
+      const mismoUsuario =
+        formulario.id != null
+          ? usuario.id === formulario.id
+          : normalizarRun(usuario.run) === normalizarRun(run || '')
+      return !mismoUsuario && normalizarRun(usuario.run) === runNormalizado
+    })
 
-    if (duplicado) {
+    if (duplicadoRun) {
       nuevosErrores.run = 'Ya existe un usuario registrado con ese RUN.'
     }
 
     if (!formulario.nombre.trim() || formulario.nombre.trim().length > 50) {
-      nuevosErrores.nombre = 'El nombre es obligatorio y debe tener hasta 50 caracteres.'
+      nuevosErrores.nombre =
+        'El nombre es obligatorio y debe tener hasta 50 caracteres.'
     }
 
-    if (!formulario.apellidos.trim() || formulario.apellidos.trim().length > 100) {
-      nuevosErrores.apellidos = 'Los apellidos son obligatorios y deben tener hasta 100 caracteres.'
+    if (
+      !formulario.apellidos.trim() ||
+      formulario.apellidos.trim().length > 100
+    ) {
+      nuevosErrores.apellidos =
+        'Los apellidos son obligatorios y deben tener hasta 100 caracteres.'
     }
 
     if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ||
-      !['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'].some((dominio) =>
-        correo.endsWith(dominio)
-      ) ||
+      !DOMINIOS_PERMITIDOS.some((dominio) => correo.endsWith(dominio)) ||
       correo.length > 100
     ) {
-      nuevosErrores.correo = 'Ingresa un correo válido de Duoc, profesor Duoc o Gmail.'
+      nuevosErrores.correo =
+        'Ingresa un correo válido de Duoc, profesor Duoc o Gmail.'
     }
 
-    if (usuarios.some((usuario) =>
-      usuario.correo?.toLowerCase() === correo &&
-      normalizarRun(usuario.run) !== normalizarRun(run || '')
-    )) {
+    const duplicadoCorreo = usuariosExistentes.some((usuario) => {
+      const mismoUsuario =
+        formulario.id != null
+          ? usuario.id === formulario.id
+          : normalizarRun(usuario.run) === normalizarRun(run || '')
+      const correoExistente = (usuario.correo ?? usuario.email ?? '').toLowerCase()
+      return !mismoUsuario && correoExistente === correo
+    })
+
+    if (duplicadoCorreo) {
       nuevosErrores.correo = 'Ya existe un usuario con ese correo.'
     }
 
-    if (!editando && (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)) {
-      nuevosErrores.contrasena = 'La contraseña debe tener entre 4 y 10 caracteres.'
+    if (
+      !editando &&
+      (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)
+    ) {
+      nuevosErrores.contrasena =
+        'La contraseña debe tener entre 4 y 10 caracteres.'
     }
 
-    if (editando && formulario.contrasena &&
-      (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)) {
-      nuevosErrores.contrasena = 'La contraseña debe tener entre 4 y 10 caracteres.'
+    if (
+      editando &&
+      formulario.contrasena &&
+      (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)
+    ) {
+      nuevosErrores.contrasena =
+        'La contraseña debe tener entre 4 y 10 caracteres.'
     }
 
     if (
@@ -139,59 +259,58 @@ export default function AdminUsuarioForm() {
     }
 
     if (!formulario.direccion.trim() || formulario.direccion.trim().length > 300) {
-      nuevosErrores.direccion = 'La dirección es obligatoria y debe tener hasta 300 caracteres.'
+      nuevosErrores.direccion =
+        'La dirección es obligatoria y debe tener hasta 300 caracteres.'
     }
 
     setErrores(nuevosErrores)
     return Object.keys(nuevosErrores).length === 0
   }
 
-  function manejarEnvio(evento) {
+  async function manejarEnvio(evento) {
     evento.preventDefault()
+    if (guardando) return
     setErrorGeneral('')
 
     if (!validar()) return
 
-    const usuarios = obtenerUsuarios()
     const runNormalizado = normalizarRun(formulario.run)
+    const correoNormalizado = formulario.correo.trim().toLowerCase()
+    const rolBackend = aRolBackend(formulario.tipoUsuario)
 
-    const usuarioGuardado = {
-      ...formulario,
+    const payload = {
       run: runNormalizado,
       nombre: formulario.nombre.trim(),
       apellidos: formulario.apellidos.trim(),
-      correo: formulario.correo.trim().toLowerCase(),
-      contrasena: formulario.contrasena,
+      correo: correoNormalizado,
+      email: correoNormalizado,
+      rol: rolBackend,
+      tipoUsuario: formulario.tipoUsuario,
+      fechaNacimiento: formulario.fechaNacimiento,
+      region: formulario.region,
+      comuna: formulario.comuna,
       direccion: formulario.direccion.trim(),
+      ...(formulario.contrasena ? { contrasena: formulario.contrasena } : {}),
     }
 
-    if (editando) {
-      const original = usuarios.find(
-        (usuario) =>
-          normalizarRun(usuario.run) === normalizarRun(decodeURIComponent(run))
-      )
-
-      if (!original) {
-        setErrorGeneral('No se encontró el usuario que quieres editar.')
-        return
+    setGuardando(true)
+    try {
+      if (editando) {
+        const identificador = formulario.id ?? encodeURIComponent(run)
+        await actualizarUsuario(identificador, payload)
+      } else {
+        await crearUsuario(payload)
       }
-
-      if (!usuarioGuardado.contrasena) {
-        usuarioGuardado.contrasena = original.contrasena
-      }
-
-      guardarUsuarios(
-        usuarios.map((usuario) =>
-          normalizarRun(usuario.run) === normalizarRun(original.run)
-            ? usuarioGuardado
-            : usuario
-        )
-      )
-    } else {
-      guardarUsuarios([...usuarios, usuarioGuardado])
+      navigate('/admin/usuarios')
+    } catch (err) {
+      const msg =
+        err?.response?.data?.error ??
+        err?.response?.data?.message ??
+        'No se pudo guardar el usuario en el servidor.'
+      setErrorGeneral(msg)
+    } finally {
+      setGuardando(false)
     }
-
-    navigate('/admin/usuarios')
   }
 
   const regiones = Object.keys(COMUNAS_POR_REGION)
@@ -377,8 +496,12 @@ export default function AdminUsuarioForm() {
         </div>
 
         <div className="d-flex gap-2 mt-4">
-          <button type="submit" className="btn btn-primary">
-            {editando ? 'Guardar cambios' : 'Crear usuario'}
+          <button type="submit" className="btn btn-primary" disabled={guardando}>
+            {guardando
+              ? 'Guardando...'
+              : editando
+                ? 'Guardar cambios'
+                : 'Crear usuario'}
           </button>
 
           <Link to="/admin/usuarios" className="btn btn-outline-secondary">

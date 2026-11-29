@@ -1,45 +1,95 @@
-
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
-import { obtenerUsuarios, guardarUsuarios } from '../../utils/usuarios'
+import {
+  listarUsuarios,
+  eliminarUsuario as eliminarUsuarioApi,
+} from '../../services/usuarioService'
+
+function formatearEtiquetaRol(rol) {
+  const limpio = String(rol ?? '').trim().toUpperCase()
+  if (limpio === 'ADMINISTRADOR' || limpio === 'ADMIN') return 'Administrador'
+  if (limpio === 'VENDEDOR') return 'Vendedor'
+  if (limpio === 'CLIENTE') return 'Cliente'
+  return rol || 'Cliente'
+}
 
 export default function AdminUsuarios() {
   const [usuarios, setUsuarios] = useState([])
   const [busqueda, setBusqueda] = useState('')
   const [tipoFiltro, setTipoFiltro] = useState('Todos')
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    setUsuarios(obtenerUsuarios())
+    let activo = true
+
+    setCargando(true)
+    setError('')
+
+    listarUsuarios()
+      .then((lista) => {
+        if (!activo) return
+        setUsuarios(lista)
+      })
+      .catch((err) => {
+        if (!activo) return
+        const msg =
+          err?.response?.data?.error ??
+          err?.response?.data?.message ??
+          'No se pudieron cargar los usuarios desde el servidor.'
+        setError(msg)
+      })
+      .finally(() => {
+        if (activo) setCargando(false)
+      })
+
+    return () => {
+      activo = false
+    }
   }, [])
 
-  function eliminarUsuario(run) {
+  async function eliminarUsuario(usuario) {
     const confirmar = window.confirm(
       '¿Estás segura de que deseas eliminar este usuario?'
     )
-
     if (!confirmar) return
 
-    const actualizados = usuarios.filter(
-      (usuario) => usuario.run !== run
-    )
+    setError('')
+    const identificador = usuario.id ?? encodeURIComponent(usuario.run)
 
-    guardarUsuarios(actualizados)
-    setUsuarios(actualizados)
+    try {
+      await eliminarUsuarioApi(identificador)
+      setUsuarios((prev) =>
+        prev.filter(
+          (item) =>
+            (usuario.id != null ? item.id !== usuario.id : item.run !== usuario.run)
+        )
+      )
+    } catch (err) {
+      const msg =
+        err?.response?.data?.error ??
+        err?.response?.data?.message ??
+        'No se pudo eliminar el usuario.'
+      setError(msg)
+    }
   }
 
   const usuariosFiltrados = usuarios.filter((usuario) => {
     const texto = busqueda.trim().toLowerCase()
+    const correoUsuario = usuario.correo ?? usuario.email ?? ''
+    const rolEtiqueta = formatearEtiquetaRol(usuario.rol ?? usuario.tipoUsuario)
 
     const coincideBusqueda = [
       usuario.run,
       usuario.nombre,
       usuario.apellidos,
-      usuario.correo,
+      correoUsuario,
     ].some((dato) => String(dato ?? '').toLowerCase().includes(texto))
 
     const coincideTipo =
-      tipoFiltro === 'Todos' || usuario.tipoUsuario === tipoFiltro
+      tipoFiltro === 'Todos' ||
+      rolEtiqueta.toLowerCase() === tipoFiltro.toLowerCase()
 
     return coincideBusqueda && coincideTipo
   })
@@ -52,6 +102,12 @@ export default function AdminUsuarios() {
         textoBoton="+ Nuevo usuario"
         rutaBoton="/admin/usuarios/nuevo"
       />
+
+      {error && (
+        <p className="alert alert-danger" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="admin-toolbar">
         <input
@@ -89,47 +145,64 @@ export default function AdminUsuarios() {
           </thead>
 
           <tbody>
-            {usuariosFiltrados.length === 0 ? (
+            {cargando ? (
+              <tr>
+                <td colSpan="5" className="text-center">
+                  Cargando usuarios...
+                </td>
+              </tr>
+            ) : usuariosFiltrados.length === 0 ? (
               <tr>
                 <td colSpan="5" className="text-center">
                   No se encontraron usuarios.
                 </td>
               </tr>
             ) : (
-              usuariosFiltrados.map((usuario) => (
-                <tr key={usuario.run}>
-                  <td>{usuario.run}</td>
-                  <td>{usuario.nombre} {usuario.apellidos}</td>
-                  <td>{usuario.correo}</td>
-                  <td>{usuario.tipoUsuario}</td>
-                  <td>
-                    <div className="d-flex gap-2">
-                      <Link
-                        to={`/admin/usuarios/editar/${encodeURIComponent(usuario.run)}`}
-                        className="btn btn-sm btn-outline-primary"
-                      >
-                        Editar
-                      </Link>
+              usuariosFiltrados.map((usuario) => {
+                const claveFila = usuario.id ?? usuario.run
+                const correoUsuario = usuario.correo ?? usuario.email ?? ''
+                const rolEtiqueta = formatearEtiquetaRol(
+                  usuario.rol ?? usuario.tipoUsuario
+                )
+                const rutaEditar = `/admin/usuarios/editar/${encodeURIComponent(
+                  usuario.id ?? usuario.run
+                )}`
 
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-danger"
-                        onClick={() => eliminarUsuario(usuario.run)}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                return (
+                  <tr key={claveFila}>
+                    <td>{usuario.run}</td>
+                    <td>
+                      {usuario.nombre} {usuario.apellidos}
+                    </td>
+                    <td>{correoUsuario}</td>
+                    <td>{rolEtiqueta}</td>
+                    <td>
+                      <div className="d-flex gap-2">
+                        <Link
+                          to={rutaEditar}
+                          className="btn btn-sm btn-outline-primary"
+                        >
+                          Editar
+                        </Link>
+
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => eliminarUsuario(usuario)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <p className="text-muted">
-        Usuarios registrados: {usuarios.length}
-      </p>
+      <p className="text-muted">Usuarios registrados: {usuarios.length}</p>
     </section>
   )
 }

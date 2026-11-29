@@ -22,24 +22,41 @@ export default function Login() {
         contrasena: claveIngresada,
       })
 
-      if (respuesta && (respuesta.token || respuesta.usuario || respuesta.correo)) {
+      if (
+        respuesta &&
+        (respuesta.token ||
+          respuesta.accessToken ||
+          respuesta.jwt ||
+          respuesta.usuario ||
+          respuesta.correo)
+      ) {
         return respuesta
       }
+      return null
     } catch (err) {
       const status = err?.response?.status
-      if (status === 400 || status === 401 || status === 403) {
-        return null
-      }
-    }
+      const mensajeBackend =
+        err?.response?.data?.error ??
+        err?.response?.data?.message ??
+        ''
 
-    const usuarios = obtenerUsuarios()
-    return (
-      usuarios.find(
-        (u) =>
-          u.correo?.toLowerCase() === correoIngresado &&
-          u.contrasena === claveIngresada
-      ) ?? null
-    )
+      if (status === 400 || status === 401 || status === 403) {
+        throw new Error(mensajeBackend || 'Correo o contraseña incorrectos.')
+      }
+
+      if (!err?.response) {
+        const usuarios = obtenerUsuarios()
+        return (
+          usuarios.find(
+            (u) =>
+              u.correo?.toLowerCase() === correoIngresado &&
+              u.contrasena === claveIngresada
+          ) ?? null
+        )
+      }
+
+      throw new Error(mensajeBackend || 'No se pudo iniciar sesión.')
+    }
   }
 
   const manejarEnvio = async (evento) => {
@@ -57,6 +74,8 @@ export default function Login() {
       }
       iniciarSesion(usuario, recordar)
       navegar('/')
+    } catch (err) {
+      setError(err?.message || 'Correo o contraseña incorrectos.')
     } finally {
       setEnviando(false)
     }
@@ -138,7 +157,9 @@ export default function Login() {
 
         <hr className="form-divider" />
 
-        <p className="form-footer-text">¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
+        <p className="form-footer-text">
+          ¿No tienes cuenta? <Link to="/registro">Regístrate</Link>
+        </p>
       </form>
     </main>
   )
