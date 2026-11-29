@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import {
   listarProductos,
   eliminarProducto as eliminarProductoApi,
@@ -8,6 +9,7 @@ import { obtenerProductos, guardarProductos, precioConOferta } from '../../utils
 import { formatearPrecio } from '../../utils/formato'
 
 export default function AdminProductos() {
+  const { esAdmin } = useAuth()
   const [productos, setProductos] = useState(() => obtenerProductos())
 
   useEffect(() => {
@@ -15,7 +17,7 @@ export default function AdminProductos() {
 
     listarProductos()
       .then((datosApi) => {
-        if (!activo || !Array.isArray(datosApi) || datosApi.length === 0) return
+        if (!activo || !Array.isArray(datosApi)) return
         setProductos(datosApi)
         guardarProductos(datosApi)
       })
@@ -27,31 +29,51 @@ export default function AdminProductos() {
   }, [])
 
   function eliminarProducto(producto) {
+    if (!esAdmin) return
     const codigo = producto.codigo
-    const idBackend = producto.id
     if (!window.confirm('¿Eliminar este producto?')) return
 
     const actualizados = productos.filter((item) => item.codigo !== codigo)
     guardarProductos(actualizados)
     setProductos(actualizados)
 
-    eliminarProductoApi(idBackend ?? codigo).catch(() => {})
+    eliminarProductoApi(codigo).catch((err) => {
+      const status = err?.response?.status
+      if (!status) return
+      const detalle =
+        err?.response?.data?.error ??
+        err?.response?.data?.message ??
+        `Error ${status} al eliminar el producto en el servidor.`
+      window.alert(detalle)
+    })
   }
 
   return (
     <>
       <header className="admin-topbar">
         <h1>Productos</h1>
-        <Link to="/admin/productos/nuevo" className="boton boton-primario">+ Nuevo producto</Link>
+        {esAdmin && (
+          <Link to="/admin/productos/nuevo" className="boton boton-primario">
+            + Nuevo producto
+          </Link>
+        )}
       </header>
+
       <section className="lista-admin__contenedor">
         <table className="tabla-admin">
           <thead>
             <tr>
-              <th>Imagen</th><th>Código</th><th>Nombre</th><th>Categoría</th>
-              <th>Precio</th><th>Stock</th><th>Stock crítico</th><th>Acciones</th>
+              <th>Imagen</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Precio</th>
+              <th>Stock</th>
+              <th>Stock crítico</th>
+              {esAdmin && <th>Acciones</th>}
             </tr>
           </thead>
+
           <tbody>
             {productos.map((producto) => {
               const catTexto =
@@ -63,7 +85,11 @@ export default function AdminProductos() {
                 <tr key={producto.codigo || producto.id}>
                   <td>
                     {producto.imagen ? (
-                      <img src={producto.imagen} alt={producto.nombre} className="tabla-admin__imagen" />
+                      <img
+                        src={producto.imagen}
+                        alt={producto.nombre}
+                        className="tabla-admin__imagen"
+                      />
                     ) : (
                       <span className="tabla-admin__imagen">Sin img</span>
                     )}
@@ -73,24 +99,37 @@ export default function AdminProductos() {
                   <td>{catTexto}</td>
                   <td>
                     {formatearPrecio(precioConOferta(producto))}
-                    {Number(producto.descuentoOferta) > 0 && ` (-${producto.descuentoOferta}%)`}
+                    {Number(producto.descuentoOferta) > 0 &&
+                      ` (-${producto.descuentoOferta}%)`}
                   </td>
                   <td>{producto.stock}</td>
                   <td>{producto.stockCritico}</td>
-                  <td className="tabla-admin__acciones">
-                    <Link className="boton" to={`/admin/productos/editar/${producto.codigo}`}>Editar</Link>
-                    <button
-                      type="button"
-                      className="boton boton-peligro"
-                      onClick={() => eliminarProducto(producto)}
-                    >
-                      Eliminar
-                    </button>
-                  </td>
+                  {esAdmin && (
+                    <td className="tabla-admin__acciones">
+                      <Link
+                        className="boton"
+                        to={`/admin/productos/editar/${producto.codigo}`}
+                      >
+                        Editar
+                      </Link>
+                      <button
+                        type="button"
+                        className="boton boton-peligro"
+                        onClick={() => eliminarProducto(producto)}
+                      >
+                        Eliminar
+                      </button>
+                    </td>
+                  )}
                 </tr>
               )
             })}
-            {productos.length === 0 && <tr><td colSpan="8">No hay productos registrados.</td></tr>}
+
+            {productos.length === 0 && (
+              <tr>
+                <td colSpan={esAdmin ? 8 : 7}>No hay productos registrados.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </section>

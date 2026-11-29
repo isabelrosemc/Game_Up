@@ -10,8 +10,16 @@ import {
 } from '../../services/catalogoService'
 
 const VACIO = {
-  codigo: '', nombre: '', categoria: '', precio: '', stock: '',
-  stockCritico: '', descuentoOferta: 0, rating: 5, imagen: '', descripcion: '',
+  codigo: '',
+  nombre: '',
+  categoria: '',
+  precio: '',
+  stock: '',
+  stockCritico: '',
+  descuentoOferta: 0,
+  rating: 5,
+  imagen: '',
+  descripcion: '',
 }
 
 export default function AdminProductoForm() {
@@ -115,12 +123,22 @@ export default function AdminProductoForm() {
       setError('Completa código, nombre y categoría correctamente.')
       return
     }
-    if (!Number.isFinite(nuevo.precio) || nuevo.precio <= 0 || !Number.isInteger(nuevo.stock) || nuevo.stock < 0 ||
-        !Number.isInteger(nuevo.stockCritico) || nuevo.stockCritico < 0) {
+    if (
+      !Number.isFinite(nuevo.precio) ||
+      nuevo.precio <= 0 ||
+      !Number.isInteger(nuevo.stock) ||
+      nuevo.stock < 0 ||
+      !Number.isInteger(nuevo.stockCritico) ||
+      nuevo.stockCritico < 0
+    ) {
       setError('Precio debe ser mayor a cero y los stocks deben ser números enteros no negativos.')
       return
     }
-    if (!Number.isInteger(nuevo.descuentoOferta) || nuevo.descuentoOferta < 0 || nuevo.descuentoOferta > 90) {
+    if (
+      !Number.isInteger(nuevo.descuentoOferta) ||
+      nuevo.descuentoOferta < 0 ||
+      nuevo.descuentoOferta > 90
+    ) {
       setError('La oferta debe ser un porcentaje entre 0 y 90. Usa 0 si no tiene oferta.')
       return
     }
@@ -137,7 +155,7 @@ export default function AdminProductoForm() {
     setProductosBase(actualizados)
 
     if (editando) {
-      actualizarProducto(original?.id ?? codigo, nuevo).catch(() => {})
+      actualizarProducto(codigo, nuevo).catch(() => {})
     } else {
       crearProducto(nuevo).catch(() => {})
     }
@@ -145,71 +163,187 @@ export default function AdminProductoForm() {
     navegar('/admin/productos')
   }
 
-  if (editando && !original) return <p>Producto no encontrado. <Link to="/admin/productos">Volver</Link></p>
+  if (editando && !original) {
+    return (
+      <p>
+        Producto no encontrado. <Link to="/admin/productos">Volver</Link>
+      </p>
+    )
+  }
 
   return (
     <section className="admin-content">
       <h1>{editando ? 'Editar producto' : 'Nuevo producto'}</h1>
-      {error && <p role="alert" className="alert alert-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="alert alert-danger">
+          {error}
+        </p>
+      )}
       <form onSubmit={guardar} className="row g-3 mt-2">
         <div className="col-md-6">
-          <label className="form-label" htmlFor="codigo">Código</label>
-          <input className="form-control" id="codigo" name="codigo" value={valores.codigo}
-            onChange={cambiar} maxLength={20} disabled={editando} required />
+          <label className="form-label" htmlFor="codigo">
+            Código
+          </label>
+          <input
+            className="form-control"
+            id="codigo"
+            name="codigo"
+            value={valores.codigo}
+            onChange={cambiar}
+            maxLength={20}
+            disabled={editando}
+            required
+          />
         </div>
         <div className="col-md-6">
-          <label className="form-label" htmlFor="nombre">Nombre</label>
-          <input className="form-control" id="nombre" name="nombre" value={valores.nombre}
-            onChange={cambiar} maxLength={100} required />
+          <label className="form-label" htmlFor="nombre">
+            Nombre
+          </label>
+          <input
+            className="form-control"
+            id="nombre"
+            name="nombre"
+            value={valores.nombre}
+            onChange={cambiar}
+            maxLength={100}
+            required
+          />
         </div>
         <div className="col-md-6">
-          <label className="form-label" htmlFor="categoria">Categoría</label>
-          <select className="form-select" id="categoria" name="categoria" value={valores.categoria}
-            onChange={cambiar} required>
+          <label className="form-label" htmlFor="categoria">
+            Categoría
+          </label>
+          <select
+            className="form-select"
+            id="categoria"
+            name="categoria"
+            value={valores.categoria}
+            onChange={cambiar}
+            required
+          >
             <option value="">Seleccione una categoría</option>
-            {listaCategorias.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            {listaCategorias.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
           </select>
         </div>
         <div className="col-md-6">
-          <label className="form-label" htmlFor="precio">Precio (CLP)</label>
-          <input className="form-control" type="number" min="1" id="precio" name="precio"
-            value={valores.precio} onChange={cambiar} required />
+          <label className="form-label" htmlFor="precio">
+            Precio (CLP)
+          </label>
+          <input
+            className="form-control"
+            type="number"
+            min="1"
+            id="precio"
+            name="precio"
+            value={valores.precio}
+            onChange={cambiar}
+            required
+          />
         </div>
         <div className="col-md-4">
-          <label className="form-label" htmlFor="stock">Stock</label>
-          <input className="form-control" type="number" min="0" step="1" id="stock" name="stock"
-            value={valores.stock} onChange={cambiar} required />
+          <label className="form-label" htmlFor="stock">
+            Stock
+          </label>
+          <input
+            className="form-control"
+            type="number"
+            min="0"
+            step="1"
+            id="stock"
+            name="stock"
+            value={valores.stock}
+            onChange={cambiar}
+            required
+          />
         </div>
         <div className="col-md-4">
-          <label className="form-label" htmlFor="stockCritico">Stock crítico</label>
-          <input className="form-control" type="number" min="0" step="1" id="stockCritico" name="stockCritico"
-            value={valores.stockCritico} onChange={cambiar} required />
+          <label className="form-label" htmlFor="stockCritico">
+            Stock crítico
+          </label>
+          <input
+            className="form-control"
+            type="number"
+            min="0"
+            step="1"
+            id="stockCritico"
+            name="stockCritico"
+            value={valores.stockCritico}
+            onChange={cambiar}
+            required
+          />
         </div>
         <div className="col-md-4">
-          <label className="form-label" htmlFor="descuentoOferta">Oferta (%)</label>
-          <input className="form-control" type="number" min="0" max="90" step="1"
-            id="descuentoOferta" name="descuentoOferta" value={valores.descuentoOferta ?? 0}
-            onChange={cambiar} required />
+          <label className="form-label" htmlFor="descuentoOferta">
+            Oferta (%)
+          </label>
+          <input
+            className="form-control"
+            type="number"
+            min="0"
+            max="90"
+            step="1"
+            id="descuentoOferta"
+            name="descuentoOferta"
+            value={valores.descuentoOferta ?? 0}
+            onChange={cambiar}
+            required
+          />
         </div>
         <div className="col-md-4">
-          <label className="form-label" htmlFor="rating">Valoración</label>
-          <select className="form-select" id="rating" name="rating" value={valores.rating} onChange={cambiar}>
-            {[1, 2, 3, 4, 5].map((num) => <option key={num} value={num}>{num} estrellas</option>)}
+          <label className="form-label" htmlFor="rating">
+            Valoración
+          </label>
+          <select
+            className="form-select"
+            id="rating"
+            name="rating"
+            value={valores.rating}
+            onChange={cambiar}
+          >
+            {[1, 2, 3, 4, 5].map((num) => (
+              <option key={num} value={num}>
+                {num} estrellas
+              </option>
+            ))}
           </select>
         </div>
         <div className="col-12">
-          <label className="form-label" htmlFor="imagen">Ruta de imagen (opcional)</label>
-          <input className="form-control" id="imagen" name="imagen" value={valores.imagen}
-            onChange={cambiar} placeholder="/img/img-productos/ejemplo.jpg" />
+          <label className="form-label" htmlFor="imagen">
+            Ruta de imagen (opcional)
+          </label>
+          <input
+            className="form-control"
+            id="imagen"
+            name="imagen"
+            value={valores.imagen}
+            onChange={cambiar}
+            placeholder="/img/img-productos/ejemplo.jpg"
+          />
         </div>
         <div className="col-12">
-          <label className="form-label" htmlFor="descripcion">Descripción</label>
-          <textarea className="form-control" id="descripcion" name="descripcion" rows="3"
-            value={valores.descripcion} onChange={cambiar} />
+          <label className="form-label" htmlFor="descripcion">
+            Descripción
+          </label>
+          <textarea
+            className="form-control"
+            id="descripcion"
+            name="descripcion"
+            rows="3"
+            value={valores.descripcion}
+            onChange={cambiar}
+          />
         </div>
         <div className="col-12 d-flex gap-2">
-          <button className="btn btn-primary" type="submit">Guardar producto</button>
-          <Link className="btn btn-outline-secondary" to="/admin/productos">Cancelar</Link>
+          <button className="btn btn-primary" type="submit">
+            Guardar producto
+          </button>
+          <Link className="btn btn-outline-secondary" to="/admin/productos">
+            Cancelar
+          </Link>
         </div>
       </form>
     </section>

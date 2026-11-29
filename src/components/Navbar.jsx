@@ -14,7 +14,6 @@ const ENLACES = [
 ]
 
 export default function Navbar() {
-  // Estado: ¿está abierto el menú en pantallas pequeñas?
   const [abierto, setAbierto] = useState(false)
   const { cantidadTotal } = useCarrito()
   const { usuario, esAdmin, esVendedor, cerrarSesion } = useAuth()
@@ -28,7 +27,8 @@ export default function Navbar() {
     navegar('/')
   }
 
-  const nombreVisible = usuario?.nombre || usuario?.nombreCompleto || usuario?.correo || 'Usuario'
+  const nombreVisible =
+    usuario?.nombre || usuario?.nombreCompleto || usuario?.correo || 'Usuario'
 
   return (
     <header className="main-header">
@@ -54,7 +54,10 @@ export default function Navbar() {
           ☰
         </button>
 
-        <div id="menu-principal" className={`menu-colapsable${abierto ? ' abierto' : ''}`}>
+        <div
+          id="menu-principal"
+          className={`menu-colapsable${abierto ? ' abierto' : ''}`}
+        >
           <nav className="main-nav" aria-label="Navegación principal">
             <ul className="main-nav-list">
               {ENLACES.map((enlace) => (
@@ -71,18 +74,24 @@ export default function Navbar() {
             <Link
               to="/carrito"
               className="cart-icon"
-              aria-label={cantidadTotal > 0 ? `Carrito (${cantidadTotal})` : 'Carrito'}
+              aria-label={
+                cantidadTotal > 0 ? `Carrito (${cantidadTotal})` : 'Carrito'
+              }
               onClick={cerrarMenu}
             >
               🛒
-              {cantidadTotal > 0 && <span className="cart-count">{cantidadTotal}</span>}
+              {cantidadTotal > 0 && (
+                <span className="cart-count">{cantidadTotal}</span>
+              )}
             </Link>
 
             {usuario ? (
               <>
                 <span className="user-name">Hola, {nombreVisible}</span>
                 {esVendedor && !esAdmin && (
-                  <span className="role-badge">Vendedor</span>
+                  <Link to="/admin/productos" onClick={cerrarMenu}>
+                    Panel Vendedor
+                  </Link>
                 )}
                 {esAdmin && (
                   <Link to="/admin" onClick={cerrarMenu}>
