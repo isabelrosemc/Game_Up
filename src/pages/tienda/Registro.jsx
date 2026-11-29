@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import FormField from '../../components/FormField'
 import RegionComuna from '../../components/RegionComuna'
 import Aviso from '../../components/Aviso'
+import { registrarUsuario } from '../../services/authService'
 import { guardarUsuarios, obtenerUsuarios } from '../../utils/usuarios'
 import { normalizarRun, calcularEdad, runValido } from '../../utils/validacionesUsuario'
 import { COMUNAS_POR_REGION } from '../../data/regiones'
@@ -23,8 +24,8 @@ export default function Registro() {
   const [valores, setValores] = useState(VALORES_INICIALES)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  // Actualiza un campo del formulario (formulario controlado)
   const cambiarCampo = (campo, valor) => {
     setValores((previos) => ({ ...previos, [campo]: valor }))
   }
@@ -33,15 +34,57 @@ export default function Registro() {
     setError('')
   }
 
-  // Función que guarda el usuario nuevo. Hoy usa localStorage (datos simulados).
   const guardarUsuario = async (usuario) => {
-    // EVALUACIÓN 3: reemplazar por la llamada al backend (confirmar la ruta con el equipo de backend)
-    // await axios.post('URL_DEL_BACKEND/usuarios', usuario)
-    guardarUsuarios([...obtenerUsuarios(), usuario])
+    const payloadBackend = {
+      run: usuario.run,
+      nombre: usuario.nombre,
+      apellidos: usuario.apellidos,
+      correo: usuario.correo,
+      contrasena: usuario.contrasena,
+      fechaNacimiento: usuario.fechaNacimiento,
+      region: usuario.region,
+      comuna: usuario.comuna,
+      direccion: usuario.direccion,
+    }
+
+    try {
+      await registrarUsuario(payloadBackend)
+      const existentes = obtenerUsuarios()
+      const sinDuplicado = existentes.filter(
+        (u) =>
+          normalizarRun(u.run) !== usuario.run &&
+          u.correo?.toLowerCase() !== usuario.correo
+      )
+      guardarUsuarios([...sinDuplicado, usuario])
+    } catch (err) {
+      const status = err?.response?.status
+      const mensajeBackend =
+        err?.response?.data?.error ??
+        err?.response?.data?.message ??
+        ''
+
+      if (status === 400 || status === 409) {
+        throw new Error(
+          mensajeBackend || 'No se pudo completar el registro. Verifica tus datos.'
+        )
+      }
+
+      // Respaldo local solo si el backend no está disponible por red
+      if (!err?.response) {
+        guardarUsuarios([...obtenerUsuarios(), usuario])
+        return
+      }
+
+      throw new Error(
+        mensajeBackend || 'Ocurrió un error al registrar la cuenta.'
+      )
+    }
   }
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault()
+    if (enviando) return
+
     const usuarios = obtenerUsuarios()
     const run = normalizarRun(valores.run)
     const correo = valores.correo.trim().toLowerCase()
@@ -58,7 +101,11 @@ export default function Registro() {
       setError('Ese correo ya está registrado.')
       return
     }
-    if (!['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'].some((dominio) => correo.endsWith(dominio))) {
+    if (
+      !['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'].some((dominio) =>
+        correo.endsWith(dominio)
+      )
+    ) {
       setError('Ingresa un correo válido de Duoc o Gmail.')
       return
     }
@@ -70,21 +117,31 @@ export default function Registro() {
       setError('Selecciona una región y una comuna válidas.')
       return
     }
-    await guardarUsuario({
-      run,
-      tipoUsuario: 'Cliente', // quien se registra desde la tienda siempre es Cliente
-      nombre: valores.nombre.trim(),
-      apellidos: valores.apellidos.trim(),
-      correo,
-      contrasena: valores.contrasena,
-      fechaNacimiento: valores.fechaNacimiento,
-      region: valores.region,
-      comuna: valores.comuna,
-      direccion: valores.direccion.trim(),
-    })
-    setValores(VALORES_INICIALES)
-    setMensaje('Cuenta creada con éxito')
+
+    setEnviando(true)
     setError('')
+
+    try {
+      await guardarUsuario({
+        run,
+        tipoUsuario: 'Cliente',
+        nombre: valores.nombre.trim(),
+        apellidos: valores.apellidos.trim(),
+        correo,
+        contrasena: valores.contrasena,
+        fechaNacimiento: valores.fechaNacimiento,
+        region: valores.region,
+        comuna: valores.comuna,
+        direccion: valores.direccion.trim(),
+      })
+      setValores(VALORES_INICIALES)
+      setMensaje('Cuenta creada con éxito')
+      setError('')
+    } catch (err) {
+      setError(err?.message || 'No se pudo crear la cuenta.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -175,7 +232,9 @@ export default function Registro() {
           onChange={manejarCambio}
         />
 
-        <button type="submit" className="btn-form-primary">Registrarse</button>
+        <button type="submit" className="btn-form-primary" disabled={enviando}>
+          {enviando ? 'Registrando...' : 'Registrarse'}
+        </button>
 
         <hr className="form-divider" />
 

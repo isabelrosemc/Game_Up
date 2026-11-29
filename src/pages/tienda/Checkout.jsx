@@ -7,10 +7,11 @@ import PasosCompra from '../../components/PasosCompra'
 import { useAuth } from '../../context/AuthContext'
 import { useCarrito } from '../../context/CarritoContext'
 import { opcionesEntrega } from '../../data/entregas'
+import { crearBoleta } from '../../services/boletaService'
 import { formatearPrecio } from '../../utils/formato'
 import { confirmarPedido, procesarPago } from '../../utils/pedidos'
 import { calcularDescuento } from '../../utils/precios'
-import { revisarCompra } from '../../utils/productos'
+import { descontarStock, revisarCompra } from '../../utils/productos'
 import { validarDatosCheckout, validarTarjeta } from '../../utils/validacionesCheckout'
 
 const METODOS_PAGO = [
@@ -24,7 +25,6 @@ export default function Checkout() {
   const { usuario } = useAuth()
   const { carrito, subtotal, cantidadTotal, vaciar, sincronizar } = useCarrito()
 
-  // Si hay un usuario con sesión, sus datos aparecen ya escritos en el formulario
   const [valores, setValores] = useState({
     nombre: usuario?.nombre ?? '',
     apellidos: usuario?.apellidos ?? '',
@@ -41,7 +41,9 @@ export default function Checkout() {
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => { sincronizar() }, [sincronizar]) // Comprueba las existencias y precios al abrir Checkout
+  useEffect(() => {
+    sincronizar()
+  }, [sincronizar])
 
   const cambiarCampo = (campo, valor) => setValores((previos) => ({ ...previos, [campo]: valor }))
   const manejarCambio = (evento) => cambiarCampo(evento.target.name, evento.target.value)
@@ -50,9 +52,7 @@ export default function Checkout() {
     setTarjeta((previos) => ({ ...previos, [name]: value }))
   }
 
-  // Cálculos del resumen
-  const opcionEntrega = opcionesEntrega.find((opcion) => opcion.id === entrega)
-  // Se usa el correo validado del formulario, el mismo que quedará en el pedido.
+  const opcionEntrega = opcionesEntrega.find((opcion) => opcion.id === entrega) ?? opcionesEntrega[0]
   const descuento = calcularDescuento(subtotal, valores.correo)
 
   const manejarEnvio = async (evento) => {
@@ -83,14 +83,15 @@ export default function Checkout() {
     setProcesando(true)
 
     try {
-      // La pasarela es simulada; la tarjeta nunca se guarda en el pedido.
-      const resultado = await procesarPago({ metodoPago, tarjeta: metodoPago === 'tarjeta' ? tarjeta : null })
+      const resultado = await procesarPago({
+        metodoPago,
+        tarjeta: metodoPago === 'tarjeta' ? tarjeta : null,
+      })
       if (!resultado.exito) {
         navegar('/compra/fallida', { state: { motivo: resultado.motivo } })
         return
       }
 
-      // Una última revisión evita vender unidades que se hayan agotado durante el pago.
       const revisionFinal = revisarCompra(carrito)
       if (revisionFinal.error || revisionFinal.subtotal !== revision.subtotal) {
         setError(revisionFinal.error || 'Cambió el precio de un producto. Revisa el carrito.')
@@ -98,9 +99,31 @@ export default function Checkout() {
         return
       }
 
+      let boletaBackend = null
+      try {
+        boletaBackend = await crearBoleta({
+          tipoEntrega: opcionEntrega.id,
+          detalles: carrito.map((item) => ({
+            codigo: item.codigo,
+            cantidad: item.cantidad,
+          })),
+        })
+      } catch (errBackend) {
+        const status = errBackend?.response?.status
+        if (status === 400 || status === 401 || status === 403 || status === 409) {
+          const msg =
+            errBackend?.response?.data?.error ??
+            errBackend?.response?.data?.message ??
+            'No se pudo registrar la boleta en el servidor.'
+          setError(msg)
+          sincronizar()
+          return
+        }
+      }
+
       const resultadoPedido = await confirmarPedido(carrito, {
-        id: `LU-${Date.now()}`,
-        fecha: new Date().toISOString(),
+        id: boletaBackend?.id ? `BOL-${boletaBackend.id}` : `LU-${Date.now()}`,
+        fecha: boletaBackend?.fecha ?? new Date().toISOString(),
         cliente: {
           nombre: valores.nombre.trim(),
           apellidos: valores.apellidos.trim(),
@@ -110,9 +133,18 @@ export default function Checkout() {
           comuna: valores.comuna,
           direccion: valores.direccion.trim(),
         },
-        entrega: { nombre: opcionEntrega.nombre, costo: opcionEntrega.costo },
+        entrega: {
+          nombre: opcionEntrega.nombre,
+          costo: boletaBackend?.costoEnvio ?? opcionEntrega.costo,
+        },
         metodoPago,
-        envio: opcionEntrega.costo,
+        envio: boletaBackend?.costoEnvio ?? opcionEntrega.costo,
+        ...(typeof boletaBackend?.descuentoAplicado === 'number'
+          ? { descuento: boletaBackend.descuentoAplicado }
+          : {}),
+        ...(typeof boletaBackend?.total === 'number'
+          ? { total: boletaBackend.total }
+          : {}),
       })
 
       if (resultadoPedido.error) {
@@ -120,6 +152,12 @@ export default function Checkout() {
         sincronizar()
         return
       }
+
+      // Si se registró en MariaDB, descontar también la copia local para mantener sincronizado el estado local
+      if (boletaBackend) {
+        descontarStock(carrito)
+      }
+
       vaciar()
       navegar('/compra/exitosa')
     } catch {
@@ -161,7 +199,6 @@ export default function Checkout() {
         <section aria-label="Datos de envío y pago">
           <form id="checkout-form" className="checkout-secciones" onSubmit={manejarEnvio}>
             {error && <p role="alert" className="form-mensaje error">{error}</p>}
-            {/* 1. Datos del cliente y dirección */}
             <div className="checkout-card">
               <h2><span className="numero-seccion">1</span> Datos de envío</h2>
 
@@ -192,7 +229,6 @@ export default function Checkout() {
               </div>
             </div>
 
-            {/* 2. Opciones de entrega */}
             <div className="checkout-card">
               <h2><span className="numero-seccion">2</span> Opciones de entrega</h2>
               <div className="metodos-pago-opciones">
@@ -215,7 +251,6 @@ export default function Checkout() {
               </div>
             </div>
 
-            {/* 3. Método de pago */}
             <div className="checkout-card">
               <h2><span className="numero-seccion">3</span> Método de pago</h2>
               <div className="metodos-pago-opciones">
@@ -272,7 +307,6 @@ export default function Checkout() {
           </form>
         </section>
 
-        {/* Resumen del pedido */}
         <aside className="resumen-panel" aria-label="Resumen de compra">
           <h2>Resumen del pedido</h2>
 

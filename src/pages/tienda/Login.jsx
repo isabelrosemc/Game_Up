@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { loginUsuario } from '../../services/authService'
 import { obtenerUsuarios } from '../../utils/usuarios'
 
 export default function Login() {
@@ -12,25 +13,53 @@ export default function Login() {
   const [verClave, setVerClave] = useState(false)
   const [recordar, setRecordar] = useState(true)
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  // Función que busca un usuario con ese correo y esa contraseña
   const autenticar = async (correoIngresado, claveIngresada) => {
-    // EVALUACIÓN 3: reemplazar por la llamada al backend (confirmar la ruta con el equipo de backend)
-    // const respuesta = await axios.post('URL_DEL_BACKEND/login', { correo: correoIngresado, clave: claveIngresada })
-    // return respuesta.data
+    try {
+      const respuesta = await loginUsuario({
+        correo: correoIngresado,
+        contrasena: claveIngresada,
+      })
+
+      if (respuesta && (respuesta.token || respuesta.usuario || respuesta.correo)) {
+        return respuesta
+      }
+    } catch (err) {
+      const status = err?.response?.status
+      if (status === 400 || status === 401 || status === 403) {
+        return null
+      }
+    }
+
     const usuarios = obtenerUsuarios()
-    return usuarios.find((u) => u.correo === correoIngresado && u.contrasena === claveIngresada) ?? null
+    return (
+      usuarios.find(
+        (u) =>
+          u.correo?.toLowerCase() === correoIngresado &&
+          u.contrasena === claveIngresada
+      ) ?? null
+    )
   }
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault()
-    const usuario = await autenticar(correo.trim().toLowerCase(), clave)
-    if (!usuario) {
-      setError('Correo o contraseña incorrectos.')
-      return
+    if (enviando) return
+
+    setEnviando(true)
+    setError('')
+
+    try {
+      const usuario = await autenticar(correo.trim().toLowerCase(), clave)
+      if (!usuario) {
+        setError('Correo o contraseña incorrectos.')
+        return
+      }
+      iniciarSesion(usuario, recordar)
+      navegar('/')
+    } finally {
+      setEnviando(false)
     }
-    iniciarSesion(usuario, recordar)
-    navegar('/')
   }
 
   return (
@@ -103,7 +132,9 @@ export default function Login() {
           </div>
         )}
 
-        <button type="submit" className="btn-form-primary">Iniciar sesión →</button>
+        <button type="submit" className="btn-form-primary" disabled={enviando}>
+          {enviando ? 'Ingresando...' : 'Iniciar sesión →'}
+        </button>
 
         <hr className="form-divider" />
 
