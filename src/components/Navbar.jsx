@@ -21,10 +21,15 @@ export default function Navbar() {
 
   const cerrarMenu = () => setAbierto(false)
 
-  const salir = () => {
-    cerrarSesion()
-    cerrarMenu()
-    navegar('/')
+  const salir = async () => {
+    try {
+      await cerrarSesion()
+    } catch {
+      window.alert('Se cerró la sesión local, pero no pudimos confirmar la revocación en el servidor.')
+    } finally {
+      cerrarMenu()
+      navegar('/')
+    }
   }
 
   const nombreVisible =

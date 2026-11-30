@@ -18,7 +18,7 @@ describe('Pruebas de integración: Login, Registro, boletaService y Checkout', (
     sessionStorage.clear()
   })
 
-  it('envía correo y contraseña en loginUsuario y guarda el token en sesión', async () => {
+  it('envía correo y contraseña a Spring Boot y recibe un JWT sin crear sesión por su cuenta', async () => {
     vi.spyOn(api, 'post').mockResolvedValueOnce({
       data: {
         token: 'jwt-prueba-123',
@@ -33,7 +33,7 @@ describe('Pruebas de integración: Login, Registro, boletaService y Checkout', (
       contrasena: '123',
     })
     expect(res.token).toBe('jwt-prueba-123')
-    expect(JSON.parse(localStorage.getItem('levelup_sesion')).token).toBe('jwt-prueba-123')
+    expect(localStorage.getItem('levelup_sesion')).toBeNull()
   })
 
   it('envía los campos requeridos en registrarUsuario', async () => {

@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { loginUsuario } from '../../services/authService'
-import { obtenerUsuarios } from '../../utils/usuarios'
 
 export default function Login() {
   const navegar = useNavigate()
-  const { iniciarSesion } = useAuth()
+  const { iniciarSesion, usuario, esAdmin, esVendedor, validandoSesion } = useAuth()
 
   const [correo, setCorreo] = useState('')
   const [clave, setClave] = useState('')
@@ -14,50 +13,6 @@ export default function Login() {
   const [recordar, setRecordar] = useState(true)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
-
-  const autenticar = async (correoIngresado, claveIngresada) => {
-    try {
-      const respuesta = await loginUsuario({
-        correo: correoIngresado,
-        contrasena: claveIngresada,
-      })
-
-      if (
-        respuesta &&
-        (respuesta.token ||
-          respuesta.accessToken ||
-          respuesta.jwt ||
-          respuesta.usuario ||
-          respuesta.correo)
-      ) {
-        return respuesta
-      }
-      return null
-    } catch (err) {
-      const status = err?.response?.status
-      const mensajeBackend =
-        err?.response?.data?.error ??
-        err?.response?.data?.message ??
-        ''
-
-      if (status === 400 || status === 401 || status === 403) {
-        throw new Error(mensajeBackend || 'Correo o contraseña incorrectos.')
-      }
-
-      if (!err?.response) {
-        const usuarios = obtenerUsuarios()
-        return (
-          usuarios.find(
-            (u) =>
-              u.correo?.toLowerCase() === correoIngresado &&
-              u.contrasena === claveIngresada
-          ) ?? null
-        )
-      }
-
-      throw new Error(mensajeBackend || 'No se pudo iniciar sesión.')
-    }
-  }
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault()
@@ -67,18 +22,32 @@ export default function Login() {
     setError('')
 
     try {
-      const usuario = await autenticar(correo.trim().toLowerCase(), clave)
-      if (!usuario) {
-        setError('Correo o contraseña incorrectos.')
-        return
-      }
-      iniciarSesion(usuario, recordar)
+      const respuesta = await loginUsuario({ correo, contrasena: clave })
+      iniciarSesion(respuesta, recordar)
       navegar('/')
     } catch (err) {
-      setError(err?.message || 'Correo o contraseña incorrectos.')
+      const status = err?.response?.status
+      if (status === 401 || status === 403) {
+        setError('Correo o contraseña incorrectos.')
+      } else if (!err?.response && !err?.message?.includes('backend')) {
+        setError('No se pudo conectar al servidor. Revisa que Spring Boot esté encendido.')
+      } else {
+        setError(err?.response?.data?.detail || err?.message || 'No se pudo iniciar sesión.')
+      }
     } finally {
       setEnviando(false)
     }
+  }
+
+  // Evitar mostrar el formulario cuando la sesión ya está confirmada.
+  // Esperamos al refresh para no redirigir usando información antigua.
+  if (validandoSesion) {
+    return <main className="auth-section"><p>Validando sesión...</p></main>
+  }
+
+  if (usuario) {
+    const destino = esAdmin ? '/admin' : esVendedor ? '/admin/productos' : '/'
+    return <Navigate to={destino} replace />
   }
 
   return (

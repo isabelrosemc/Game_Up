@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link, Navigate, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 import '../../styles/panel-admin.css'
@@ -6,15 +6,39 @@ import '../../styles/lista-admin.css'
 import '../../styles/producto-usuario.css'
 
 export default function AdminLayout() {
-  const { usuario, rol, esAdmin, esVendedor, cerrarSesion } = useAuth()
+  const { usuario, rol, esAdmin, esVendedor, cerrarSesion, validandoSesion } = useAuth()
+  const navegar = useNavigate()
   const { pathname } = useLocation()
+
+  const salir = async () => {
+    try {
+      await cerrarSesion()
+    } catch {
+      window.alert('Sesión local cerrada, pero no se pudo contactar el logout del backend.')
+    } finally {
+      navegar('/login')
+    }
+  }
+
+  if (validandoSesion) {
+    return <main className="main-container"><p>Validando sesión...</p></main>
+  }
 
   if (!esAdmin && !esVendedor) {
     return (
       <main className="main-container">
         <h1>Acceso reservado a administradores</h1>
-        <p>Inicia sesión con una cuenta autorizada para entrar al panel.</p>
-        <Link to="/login">Iniciar sesión</Link>
+        {usuario ? (
+          <>
+            <p>Tu cuenta no tiene permisos para acceder al panel administrativo.</p>
+            <Link to="/">Volver a la tienda</Link>
+          </>
+        ) : (
+          <>
+            <p>Inicia sesión con una cuenta autorizada para entrar al panel.</p>
+            <Link to="/login">Iniciar sesión</Link>
+          </>
+        )}
       </main>
     )
   }
@@ -71,9 +95,9 @@ export default function AdminLayout() {
 
         <div className="admin-sidebar__pie">
           <Link to="/">Volver a la tienda</Link>
-          <Link to="/login" onClick={cerrarSesion}>
+          <button type="button" onClick={salir}>
             Cerrar sesión
-          </Link>
+          </button>
         </div>
       </aside>
 

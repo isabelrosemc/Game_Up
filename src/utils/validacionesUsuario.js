@@ -16,7 +16,7 @@ export function calcularEdad(fechaNacimiento) {
 // Comprueba el dígito verificador de un RUN chileno (módulo 11).
 export function runValido(run) {
   const limpio = normalizarRun(run)
-  if (!/^[0-9]{7,8}[0-9K]$/.test(limpio)) return false
+  if (!/^[0-9]{6,8}[0-9K]$/.test(limpio)) return false
   const cuerpo = limpio.slice(0, -1)
   const dv = limpio.slice(-1)
   let suma = 0
