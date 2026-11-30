@@ -45,8 +45,8 @@ Para levantar el entorno Fullstack en local necesitas tener instalados:
 1. Inicia el servicio de **MySQL / MariaDB** (por ejemplo desde el panel de control de **XAMPP**) y verifica que exista la base de datos `levelup_gamer_db` con sus datos iniciales cargados.
 2. Clona y abre el repositorio público del **Backend** en una terminal:
    ```bash
-   git clone <https://github.com/isabelrosemc/levelup-gamer-backend.git>
-   cd <levelup-gamer-backend>
+   git clone https://github.com/isabelrosemc/levelup-gamer-backend.git
+   cd levelup-gamer-backend
    ```
 3. Ejecuta la aplicación Spring Boot:
    ```bash
