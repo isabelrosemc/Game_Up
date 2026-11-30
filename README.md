@@ -1,148 +1,156 @@
-# LEVEL-UP GAMER — Tienda Online Frontend (Evaluación Parcial N° 2)
+# LEVEL-UP GAMER — Plataforma Fullstack E-Commerce (Evaluación Parcial N° 3)
 
-Bienvenido/a al repositorio oficial del proyecto **Level-Up Gamer**, una aplicación web de comercio electrónico moderna, rápida e interactiva desarrollada con **React**, **Vite** y **Bootstrap**.
+Bienvenido/a al repositorio oficial del frontend de **Level-Up Gamer**, una aplicación web de comercio electrónico desarrollada con **React**, **Vite** y **Bootstrap**, integrada mediante **API REST** con un backend en **Spring Boot**, seguridad **JWT** y persistencia relacional en **MariaDB / MySQL**.
 
-Este proyecto corresponde a la **Evaluación Parcial N° 2** de la asignatura **Desarrollo Fullstack II (DSY1104)** de Duoc UC.
+Este proyecto corresponde a la **Evaluación Parcial N° 3** (*Integrando backend y frontend a la tienda online*) de la asignatura **Desarrollo Fullstack II (DSY1104)** de Duoc UC.
 
 ---
 
 ## 1. ¿De qué trata este proyecto?
 
-**Level-Up Gamer** es una plataforma de tienda online pensada para la comunidad gamer y de tecnología. Permite explorar productos, filtrar por categorías, gestionar un carrito de compras y administrar inventario y usuarios.
+**Level-Up Gamer** es una tienda online enfocada en la comunidad gamer y tecnológica en Chile. Permite explorar productos por categoría, gestionar un carrito de compras, emitir boletas reales con descuento automático de stock en base de datos y administrar usuarios e inventario bajo control de acceso por roles.
 
-### Objetivos de la Evaluación 2 cumplidos:
-* **Migración a React:** Transformación de la maqueta base inicial (HTML/CSS/JS) a una arquitectura modular basada en componentes reutilizables de React.
-* **Manejo de Estado y Propiedades (State & Props):** Gestión reactiva de datos locales mediante hooks (`useState`, `useEffect`, contextos) para el carrito de compras, catálogo de productos y sesión de usuarios.
-* **Diseño Responsivo con Bootstrap:** Adaptabilidad visual completa para computadores, tablets y teléfonos celulares.
-* **Persistencia Simulada (Mock Data & LocalStorage):** Almacenamiento local seguro en el navegador para simular una base de datos antes de la conexión con backend (Evaluación 3).
-* **Reglas de Negocio Implementadas:**
-  * Registro y control para usuarios mayores de 18 años.
-  * Descuento vitalicio del 20% para usuarios registrados con correo institucional Duoc UC (`@duoc.cl` o `@duocuc.cl`).
-  * Gestión de roles: Administrador, Vendedor y Cliente.
-* **Pruebas Unitarias Automatizadas:** Batería de pruebas que verifican el renderizado de componentes, eventos de usuario y cálculos de precios/descuentos.
-
----
-
-##  2. Programas que necesitas tener instalados (Requisitos previos)
-
-Si no tienes experiencia previa instalando software de desarrollo, no te preocupes. Sigue estos 3 pasos antes de abrir el proyecto:
-
-### Paso 1: Instalar Node.js (El motor que ejecuta JavaScript)
-1. Entra a la página oficial: [https://nodejs.org/](https://nodejs.org/)
-2. Descarga la versión recomendada que dice **LTS** (ejemplo: versión 18 o superior).
-3. Abre el archivo descargado y sigue el instalador presionando **Next** (Siguiente) a todo hasta finalizar.
-
-### Paso 2: Instalar Git (Para descargar y gestionar el código)
-1. Entra a [https://git-scm.com/](https://git-scm.com/)
-2. Haz clic en **Download for Windows** (o tu sistema operativo).
-3. Instálalo manteniendo todas las opciones por defecto que sugiere el instalador.
-
-### Paso 3: Instalar Visual Studio Code (Tu editor de texto)
-1. Entra a [https://code.visualstudio.com/](https://code.visualstudio.com/)
-2. Descarga e instala la versión para tu sistema.
+### Objetivos y funcionalidades cumplidas en la Evaluación 3:
+* **Arquitectura Frontend Modular (React + Vite + Bootstrap):** Interfaz responsiva construida con componentes funcionales reutilizables, React Router y gestión de estado mediante Context API (`AuthContext` y `CarritoContext`).
+* **Integración REST con Spring Boot (Axios):** Reemplazo de los datos simulados (*mock data*) por consumo real de endpoints REST (`GET`, `POST`, `PUT`, `DELETE`) para autenticación, categorías, productos, usuarios y boletas, documentados en **Swagger UI**.
+* **Autenticación y Seguridad con JWT:** Inicio de sesión y registro con emisión de tokens JWT, interceptor HTTP (`Authorization: Bearer <token>`), renovación de sesión (*refresh token*) y persistencia segura ante recargas de página (`F5`).
+* **Control de Acceso por Roles (Backend y Frontend):**
+  * **`ADMINISTRADOR`:** Acceso total a la tienda, carrito y panel de gestión (CRUD completo de productos por `codigo` y CRUD de usuarios).
+  * **`VENDEDOR`:** Acceso acotado de solo consulta al listado y stock de productos, sin permisos de creación/edición/eliminación ni de compra como cliente.
+  * **`CLIENTE`:** Acceso a la tienda pública, carrito y proceso de *checkout* con generación de boleta (`BOL-X`).
+* **Reglas de Negocio con Persistencia en Base de Datos:**
+  * Validación de mayoría de edad ($\ge 18$ años) en el registro de usuarios.
+  * Descuento vitalicio automático del **20%** en el total de compra para cuentas con correo institucional Duoc UC (`@duoc.cl` o `@duocuc.cl`).
+  * Generación de boletas con detalle de ítems y descuento automático de `stock` en base de datos tras cada compra confirmada.
+* **Pruebas Automatizadas:** Suite de pruebas unitarias y de integración en **Vitest** y **React Testing Library** que verifican lógica de negocio, componentes, persistencia de sesión y contratos de API.
 
 ---
 
-## 3. Guía paso a paso para ejecutar el proyecto en tu computador
+## 2. Requisitos previos para ejecutar el sistema completo
 
-Sigue estas instrucciones al pie de la letra para ver la tienda funcionando en tu pantalla:
+Para levantar el entorno Fullstack en local necesitas tener instalados:
 
-### 1. Clonar el repositorio a tu equipo
-1. Abre el programa **Git Bash** o la consola **Símbolo del sistema (CMD)** en tu computador.
-2. Elige una carpeta donde quieras guardar el proyecto (por ejemplo, tu Escritorio) escribiendo:
+1. **Node.js (v18 LTS o superior):** Para ejecutar el frontend en React + Vite ([https://nodejs.org/](https://nodejs.org/)).
+2. **Java JDK (17 o superior) y Maven (o Maven Wrapper `./mvnw`):** Para ejecutar el backend en Spring Boot.
+3. **MariaDB / MySQL (ej. XAMPP):** Servidor de base de datos relacional activo en el puerto `3306` con la base de datos `levelup_gamer_db` creada.
+4. **Git y Visual Studio Code:** Para clonar, inspeccionar y ejecutar ambos repositorios.
+
+---
+
+## 3. Guía paso a paso para levantar Backend y Frontend
+
+> **Importante:** Para que el frontend cargue el catálogo desde la base de datos y permita iniciar sesión o comprar, **el servidor Backend (puerto `8080`) y MariaDB (`3306`) deben estar encendidos** antes de operar en la tienda.
+
+### Paso A: Levantar Base de Datos y Backend (Spring Boot)
+1. Inicia el servicio de **MySQL / MariaDB** (por ejemplo desde el panel de control de **XAMPP**) y verifica que exista la base de datos `levelup_gamer_db` con sus datos iniciales cargados.
+2. Clona y abre el repositorio público del **Backend** en una terminal:
    ```bash
-   cd Desktop
+   git clone <https://github.com/isabelrosemc/levelup-gamer-backend.git>
+   cd <levelup-gamer-backend>
    ```
-3. Descarga el código del repositorio ejecutando el siguiente comando:
+3. Ejecuta la aplicación Spring Boot:
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+   *(En Windows PowerShell usa `.\mvnw.cmd spring-boot:run`).*
+4. Verifica que el backend esté respondiendo en `http://localhost:8080` y revisa la documentación interactiva de los endpoints en:
+   ```text
+   http://localhost:8080/swagger-ui/index.html
+   ```
+
+### Paso B: Clonar y ejecutar el Frontend (React + Vite)
+1. Abre una nueva terminal y clona este repositorio:
    ```bash
    git clone https://github.com/isabelrosemc/Game_Up.git
+   cd Game_Up
    ```
-### 2. Abrir el proyecto en Visual Studio Code
-1. Entra a la carpeta del proyecto recién descargada:
-   ```bash
-   cd game_up
-   ```
-2. Ábrela directamente en Visual Studio Code con el comando:
-   ```bash
-   code .
-   ```
-   *(También puedes abrir Visual Studio Code manualmente, ir al menú superior **File > Open Folder...** y seleccionar la carpeta del proyecto).*
-
-### 3. Abrir la Terminal integrada en Visual Studio Code
-1. En el menú superior de Visual Studio Code, haz clic en **Terminal** y luego en **New Terminal** (Nueva Terminal).
-2. Verás una ventana negra o azul en la parte inferior de la pantalla lista para recibir comandos.
-
-### 4. Instalar las dependencias (`npm install`)
-Para que React y las librerías funcionen, el proyecto necesita descargar sus módulos necesarios:
-1. En la terminal escribe:
+2. Instala las dependencias del proyecto:
    ```bash
    npm install
    ```
-2. Presiona la tecla **Enter** y espera entre 1 y 3 minutos hasta que termine el proceso. Aparecerá una carpeta nueva llamada `node_modules`.
-
-### 5. Iniciar el servidor local con Vite
-1. En la misma terminal, ejecuta:
+3. *(Opcional)* Si tu backend corre en una URL o puerto distinto a `http://localhost:8080/api`, configura la variable de entorno en un archivo `.env` en la raíz del frontend:
+   ```env
+   VITE_API_URL=http://localhost:8080/api
+   ```
+4. Inicia el servidor de desarrollo de Vite:
    ```bash
    npm run dev
    ```
-2. Verás un mensaje en pantalla similar a este:
-   ```text
-     VITE v5.x.x  ready in 320 ms
-
-     ➜  Local:   http://localhost:5173/
-     ➜  Network: use --host to expose
-     ➜  press h + enter to show help
-   ```
-3. El proyecto se ha levantado exitosamente en el puerto local **5173**.
-4. Mantén presionada la tecla **Ctrl** (Control) y haz clic sobre el enlace `http://localhost:5173/` en la terminal, o abre tu navegador web favorito (Chrome, Edge, Firefox) y escribe en la barra de direcciones:
+5. Abre en tu navegador el enlace local que entrega Vite:
    ```text
    http://localhost:5173
    ```
-5. ¡Listo! Ya puedes ver e interactuar con la tienda **Level-Up Gamer**.
 
-> **Nota para detener el servidor:** Si deseas apagar la aplicación, regresa a la terminal de Visual Studio Code y presiona la combinación de teclas **Ctrl + C**.
+> **Para detener los servidores:** Presiona **Ctrl + C** en cada terminal.
 
 ---
 
-## 4. ¿Cómo ejecutar las pruebas unitarias (Testing)?
+## 4. ¿Cómo ejecutar las pruebas automatizadas (Testing)?
 
-La Evaluación Parcial N° 2 exige validar la calidad del código mediante pruebas automatizadas que revisan el comportamiento de los componentes y la lógica de negocio.
+El proyecto mantiene la batería de pruebas unitarias e incluye pruebas de integración de contratos API (autenticación, sesión persistente y generación de boletas) mediante **Vitest** y **React Testing Library**.
 
-Para ejecutar la batería de pruebas:
-1. Abre una terminal en Visual Studio Code.
-2. Ejecuta:
+1. En la terminal dentro de `Game_Up`, ejecuta:
    ```bash
-   npm test
+   npx vitest run
    ```
-3. La consola ejecutará las pruebas unitarias y te mostrará un resumen con los tests aprobados en color verde.
+   *(También puedes usar `npm test` para ejecutar el modo interactivo).*
+2. Para generar el reporte de cobertura de código:
+   ```bash
+   npm test -- --coverage --run
+   ```
 
 ---
 
-## 5. Usuarios y Datos de Prueba Iniciales (Mock Data)
+## 5. Cuentas de Prueba (Base de Datos `levelup_gamer_db`)
 
-La aplicación precarga automáticamente datos en el almacenamiento local (`localStorage`) para que puedas probar todas las funciones sin necesidad de registrarte desde cero:
+Al cargar el script de datos iniciales en MariaDB, dispones de las siguientes cuentas configuradas para validar cada rol y regla de negocio (todas comparten la contraseña `DemoLevelUp2026!`):
 
-* **Cuenta Administrador:**
-  * **Correo:** `camila.reyes@duoc.cl`
-  * **Rol:** Administrador (Acceso al panel de gestión de productos y stock crítico).
-  * **Beneficio:** Aplica automáticamente el **20% de descuento institucional Duoc UC** en el carrito.
-* **Cuenta Cliente:**
-  * **Correo:** `matias.lopez@gmail.com`
-  * **Rol:** Cliente regular.
+* **Administrador:**
+  * **Correo:** `admin.demo@levelupgamer.test`
+  * **Contraseña:** `DemoLevelUp2026!`
+  * **Permisos:** Acceso completo a tienda, compras y panel de administración (`/admin` — gestión de productos y usuarios).
+* **Vendedor:**
+  * **Correo:** `vendedor.demo@levelupgamer.test`
+  * **Contraseña:** `DemoLevelUp2026!`
+  * **Permisos:** Acceso acotado en modo consulta (`/admin/productos`) para revisar inventario y stock sin editar, eliminar ni comprar como cliente.
+* **Cliente con Beneficio Duoc UC (20% DCTO):**
+  * **Correo:** `cliente.demo.2026@duoc.cl`
+  * **Contraseña:** `DemoLevelUp2026!`
+  * **Permisos:** Compra en tienda aplicando automáticamente el **20% de descuento institucional**.
+* **Cliente Regular:**
+  * **Correo:** `cliente.demo@levelupgamer.test`
+  * **Contraseña:** `DemoLevelUp2026!`
+  * **Permisos:** Navegación en catálogo, carrito y emisión de boletas sin descuento institucional.
 
 ---
 
-## 6. Estructura general de las carpetas
+## 6. Estructura general del Frontend (`Game_Up`)
 
-* **`public/`**: Imágenes de productos, banners institucionales y recursos multimedia estáticos.
-* **`src/components/`**: Elementos visuales reutilizables (Barras de navegación, tarjetas de productos, modales, alertas y botones).
-* **`src/pages/`**: Vistas completas de la aplicación (Inicio/Catálogo, Detalle de Producto, Carrito de Compras, Registro, Login y Administración).
-* **`src/context/` o `src/utils/`**: Lógica de almacenamiento (`localStorage`), cálculo de descuentos, autenticación y simulación de base de datos (`mock data`).
-* **`src/test/`**: Archivos de pruebas unitarias y configuración del entorno de testeo.
-* **`package.json`**: Lista de dependencias, scripts de ejecución (`dev`, `build`, `test`) y metadatos del proyecto.
-* **`vite.config.js`**: Archivo de configuración rápida del empaquetador Vite.
+* **`public/`**: Recursos estáticos, logotipos, banners e imágenes de productos (`/img/img-productos/`).
+* **`src/services/`**: Capa de comunicación HTTP con el backend:
+  * `api.js`: Instancia centralizada de Axios con interceptores para adjuntar el token JWT y gestionar renovación de sesión.
+  * `authService.js`: Registro, inicio de sesión, perfil actual y cierre de sesión.
+  * `catalogoService.js`: Consumo CRUD de productos y categorías (`/productos`, `/categorias`).
+  * `boletaService.js`: Emisión de órdenes/boletas en el proceso de *checkout* (`/boletas`).
+  * `usuarioService.js`: Gestión administrativa de usuarios (`/usuarios`).
+* **`src/context/`**: Contextos globales de React (`AuthContext.jsx` para sesión persistente y control de roles; `CarritoContext.jsx` para el estado del carrito).
+* **`src/components/`**: Componentes reutilizables (`Navbar`, `Footer`, `ProductCard`, `FormField`, `AdminLayout`, entre otros).
+* **`src/pages/`**: Vistas organizadas en `tienda/` (Catálogo, Detalle, Carrito, Checkout, CompraExitosa, Login, Registro) y `admin/` (Dashboard, Productos, Usuarios).
+* **`src/utils/`**: Utilidades de validación (RUN, edad mínima, correos Duoc), formateo de moneda CLP y cálculos de precios/descuentos.
+* **`src/test/`**: Suites de pruebas automatizadas en Vitest (`Area01` a `Area10` e `IntegracionAuthBoletas.test.jsx`).
+
+---
+
+## 7. Documentación y Entregables Asociados
+
+* **Repositorio Frontend:** (https://github.com/isabelrosemc/Game_Up)
+* **Repositorio Backend:** (https://github.com/isabelrosemc/levelup-gamer-backend.git)
+* **Documentos del proyecto:**
+  * Especificación de Requisitos de Software (**ERS** actualizado).
+  * **Documento de Integración y APIs** (modelo relacional, endpoints REST, seguridad JWT y evidencias de pruebas).
+  * **Manual de Usuario** (flujos detallados por rol con capturas de pantalla).
 
 ---
 
 * **Asignatura:** Desarrollo Fullstack II (DSY1104) — Duoc UC
-* **Evaluación:** Evaluación Parcial N° 2 (30% de la ponderación semestral)
+* **Evaluación:** Evaluación Parcial N° 3 (40% de la ponderación semestral)
