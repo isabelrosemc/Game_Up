@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
+import { mensajeErrorApi } from '../../utils/mensajeErrorApi'
 import {
   listarUsuarios,
   eliminarUsuario as eliminarUsuarioApi,
@@ -20,6 +21,7 @@ export default function AdminUsuarios() {
   const [tipoFiltro, setTipoFiltro] = useState('Todos')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [eliminando, setEliminando] = useState(null)
 
   useEffect(() => {
     let activo = true
@@ -34,11 +36,7 @@ export default function AdminUsuarios() {
       })
       .catch((err) => {
         if (!activo) return
-        const msg =
-          err?.response?.data?.error ??
-          err?.response?.data?.message ??
-          'No se pudieron cargar los usuarios desde el servidor.'
-        setError(msg)
+        setError(mensajeErrorApi(err, 'No se pudieron cargar los usuarios desde el servidor.'))
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -50,14 +48,19 @@ export default function AdminUsuarios() {
   }, [])
 
   async function eliminarUsuario(usuario) {
+    if (eliminando != null) return
     const confirmar = window.confirm(
       '¿Estás segura de que deseas eliminar este usuario?'
     )
     if (!confirmar) return
 
     setError('')
-    const identificador = usuario.id ?? encodeURIComponent(usuario.run)
-
+    const identificador = usuario.id
+    if (identificador == null) {
+      setError('El usuario no tiene un ID válido para eliminarlo.')
+      return
+    }
+    setEliminando(identificador)
     try {
       await eliminarUsuarioApi(identificador)
       setUsuarios((prev) =>
@@ -67,11 +70,9 @@ export default function AdminUsuarios() {
         )
       )
     } catch (err) {
-      const msg =
-        err?.response?.data?.error ??
-        err?.response?.data?.message ??
-        'No se pudo eliminar el usuario.'
-      setError(msg)
+      setError(mensajeErrorApi(err, 'No se pudo eliminar el usuario.'))
+    } finally {
+      setEliminando(null)
     }
   }
 
@@ -165,7 +166,7 @@ export default function AdminUsuarios() {
                   usuario.rol ?? usuario.tipoUsuario
                 )
                 const rutaEditar = `/admin/usuarios/editar/${encodeURIComponent(
-                  usuario.id ?? usuario.run
+                  usuario.id
                 )}`
 
                 return (
@@ -189,8 +190,9 @@ export default function AdminUsuarios() {
                           type="button"
                           className="btn btn-sm btn-outline-danger"
                           onClick={() => eliminarUsuario(usuario)}
+                          disabled={eliminando != null}
                         >
-                          Eliminar
+                          {eliminando === usuario.id ? 'Eliminando...' : 'Eliminar'}
                         </button>
                       </div>
                     </td>

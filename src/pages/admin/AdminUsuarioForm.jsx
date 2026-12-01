@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import '../../styles/admin-usuario-form.css'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import FormField from '../../components/FormField'
+import { mensajeErrorApi } from '../../utils/mensajeErrorApi'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import {
   listarUsuarios,
@@ -29,12 +31,6 @@ const VALORES_INICIALES = {
   direccion: '',
 }
 
-const DOMINIOS_PERMITIDOS = [
-  '@duoc.cl',
-  '@profesor.duoc.cl',
-  '@gmail.com',
-  '@levelupgamer.test',
-]
 
 function aRolBackend(tipoUsuario) {
   const valor = String(tipoUsuario ?? '').trim().toUpperCase()
@@ -79,6 +75,7 @@ export default function AdminUsuarioForm() {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [cargandoEdicion, setCargandoEdicion] = useState(editando)
 
   useEffect(() => {
     let activo = true
@@ -97,6 +94,7 @@ export default function AdminUsuarioForm() {
     const paramDecodificado = decodeURIComponent(run)
 
     const cargarUsuarioEdicion = async () => {
+      setCargandoEdicion(true)
       try {
         let usuario = null
         if (/^\d+$/.test(paramDecodificado)) {
@@ -136,10 +134,12 @@ export default function AdminUsuarioForm() {
           comuna: comunaNormalizada,
           contrasena: '',
         })
-      } catch {
+      } catch (err) {
         if (activo) {
-          setErrorGeneral('No se pudo cargar el usuario para editar.')
+          setErrorGeneral(mensajeErrorApi(err, 'No se pudo cargar el usuario para editar.'))
         }
+      } finally {
+        if (activo) setCargandoEdicion(false)
       }
     }
 
@@ -203,11 +203,10 @@ export default function AdminUsuarioForm() {
 
     if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ||
-      !DOMINIOS_PERMITIDOS.some((dominio) => correo.endsWith(dominio)) ||
       correo.length > 100
     ) {
       nuevosErrores.correo =
-        'Ingresa un correo válido de Duoc, profesor Duoc o Gmail.'
+        'Ingresa una dirección de correo electrónico válida.'
     }
 
     const duplicadoCorreo = usuariosExistentes.some((usuario) => {
@@ -223,21 +222,10 @@ export default function AdminUsuarioForm() {
       nuevosErrores.correo = 'Ya existe un usuario con ese correo.'
     }
 
-    if (
-      !editando &&
-      (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)
-    ) {
-      nuevosErrores.contrasena =
-        'La contraseña debe tener entre 4 y 10 caracteres.'
-    }
-
-    if (
-      editando &&
-      formulario.contrasena &&
-      (formulario.contrasena.length < 4 || formulario.contrasena.length > 10)
-    ) {
-      nuevosErrores.contrasena =
-        'La contraseña debe tener entre 4 y 10 caracteres.'
+    // El backend BCrypt exige 8 a 72 caracteres en la creación.
+    // La edición de contraseñas no forma parte de PUT /api/usuarios/{id}.
+    if (!editando && (formulario.contrasena.length < 8 || formulario.contrasena.length > 72)) {
+      nuevosErrores.contrasena = 'La contraseña debe tener entre 8 y 72 caracteres.'
     }
 
     if (
@@ -269,7 +257,7 @@ export default function AdminUsuarioForm() {
 
   async function manejarEnvio(evento) {
     evento.preventDefault()
-    if (guardando) return
+    if (guardando || cargandoEdicion || (editando && formulario.id == null)) return
     setErrorGeneral('')
 
     if (!validar()) return
@@ -278,36 +266,31 @@ export default function AdminUsuarioForm() {
     const correoNormalizado = formulario.correo.trim().toLowerCase()
     const rolBackend = aRolBackend(formulario.tipoUsuario)
 
-    const payload = {
-      run: runNormalizado,
+    const datosComunes = {
       nombre: formulario.nombre.trim(),
       apellidos: formulario.apellidos.trim(),
       correo: correoNormalizado,
-      email: correoNormalizado,
       rol: rolBackend,
-      tipoUsuario: formulario.tipoUsuario,
       fechaNacimiento: formulario.fechaNacimiento,
       region: formulario.region,
       comuna: formulario.comuna,
       direccion: formulario.direccion.trim(),
-      ...(formulario.contrasena ? { contrasena: formulario.contrasena } : {}),
     }
+    // POST requiere RUN y contraseña; PUT no admite cambiarlos.
+    const payload = editando
+      ? datosComunes
+      : { ...datosComunes, run: runNormalizado, contrasena: formulario.contrasena }
 
     setGuardando(true)
     try {
       if (editando) {
-        const identificador = formulario.id ?? encodeURIComponent(run)
-        await actualizarUsuario(identificador, payload)
+        await actualizarUsuario(formulario.id, payload)
       } else {
         await crearUsuario(payload)
       }
       navigate('/admin/usuarios')
     } catch (err) {
-      const msg =
-        err?.response?.data?.error ??
-        err?.response?.data?.message ??
-        'No se pudo guardar el usuario en el servidor.'
-      setErrorGeneral(msg)
+      setErrorGeneral(mensajeErrorApi(err, 'No se pudo guardar el usuario en el servidor.'))
     } finally {
       setGuardando(false)
     }
@@ -315,6 +298,8 @@ export default function AdminUsuarioForm() {
 
   const regiones = Object.keys(COMUNAS_POR_REGION)
   const comunas = COMUNAS_POR_REGION[formulario.region] || []
+
+  if (cargandoEdicion) return <section className="admin-content"><p>Cargando usuario desde el servidor...</p></section>
 
   return (
     <section className="admin-content">
@@ -333,7 +318,7 @@ export default function AdminUsuarioForm() {
         </p>
       )}
 
-      <form onSubmit={manejarEnvio} noValidate>
+      <form className="admin-usuario-form" onSubmit={manejarEnvio} noValidate>
         <div className="row g-3">
           <div className="col-md-6">
             <FormField
@@ -403,20 +388,21 @@ export default function AdminUsuarioForm() {
             />
           </div>
 
-          <div className="col-md-6">
-            <FormField
-              id="contrasena"
-              label={editando ? 'Nueva contraseña (opcional)' : 'Contraseña'}
-              type="password"
-              value={formulario.contrasena}
-              onChange={manejarCambio}
-              minLength={4}
-              maxLength={10}
-              required={!editando}
-              error={errores.contrasena}
-            />
-          </div>
-
+          {!editando && (
+            <div className="col-md-6">
+              <FormField
+                id="contrasena"
+                label="Contraseña"
+                type="password"
+                value={formulario.contrasena}
+                onChange={manejarCambio}
+                minLength={8}
+                maxLength={72}
+                required
+                error={errores.contrasena}
+              />
+            </div>
+          )}
           <div className="col-md-6">
             <FormField
               id="fechaNacimiento"
@@ -496,7 +482,7 @@ export default function AdminUsuarioForm() {
         </div>
 
         <div className="d-flex gap-2 mt-4">
-          <button type="submit" className="btn btn-primary" disabled={guardando}>
+          <button type="submit" className="btn btn-primary" disabled={guardando || (editando && formulario.id == null)}>
             {guardando
               ? 'Guardando...'
               : editando

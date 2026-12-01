@@ -20,11 +20,6 @@ export async function actualizarUsuario(id, datosUsuario) {
   return data
 }
 
-export async function actualizarRolUsuario(id, rol) {
-  const { data } = await api.put(`/usuarios/${id}/rol`, { rol })
-  return data
-}
-
 export async function eliminarUsuario(id) {
   await api.delete(`/usuarios/${id}`)
 }
