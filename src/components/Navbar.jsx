@@ -94,9 +94,12 @@ export default function Navbar() {
               <>
                 <span className="user-name">Hola, {nombreVisible}</span>
                 {esVendedor && !esAdmin && (
-                  <Link to="/admin/productos" onClick={cerrarMenu}>
+                  <Link to="/admin/boletas" onClick={cerrarMenu}>
                     Panel Vendedor
                   </Link>
+                )}
+                {!esAdmin && !esVendedor && (
+                  <Link to="/mis-compras" onClick={cerrarMenu}>Mis compras</Link>
                 )}
                 {esAdmin && (
                   <Link to="/admin" onClick={cerrarMenu}>

@@ -46,7 +46,7 @@ export default function Login() {
   }
 
   if (usuario) {
-    const destino = esAdmin ? '/admin' : esVendedor ? '/admin/productos' : '/'
+    const destino = esAdmin ? '/admin' : esVendedor ? '/admin/boletas' : '/'
     return <Navigate to={destino} replace />
   }
 

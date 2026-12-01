@@ -27,7 +27,7 @@ export default function AdminLayout() {
   if (!esAdmin && !esVendedor) {
     return (
       <main className="main-container">
-        <h1>Acceso reservado a administradores</h1>
+        <h1>Acceso restringido al panel de gestión</h1>
         {usuario ? (
           <>
             <p>Tu cuenta no tiene permisos para acceder al panel administrativo.</p>
@@ -45,15 +45,9 @@ export default function AdminLayout() {
 
   // Bloquea rutas exclusivas de Administrador si entra un Vendedor por URL
   if (esVendedor && !esAdmin) {
-    const rutaRestringida =
-      pathname === '/admin' ||
-      pathname.startsWith('/admin/usuarios') ||
-      pathname.startsWith('/admin/productos/nuevo') ||
-      pathname.startsWith('/admin/productos/editar')
-
-    if (rutaRestringida) {
-      return <Navigate to="/admin/productos" replace />
-    }
+    const rutasVendedor = pathname === '/admin/productos' ||
+      pathname === '/admin/boletas' || /^\/admin\/boletas\/[1-9]\d*$/.test(pathname)
+    if (!rutasVendedor) return <Navigate to="/admin/boletas" replace />
   }
 
   const etiquetaRol = rol || usuario?.tipoUsuario || 'ADMINISTRADOR'
@@ -63,7 +57,7 @@ export default function AdminLayout() {
       <aside className="admin-sidebar">
         <div className="admin-sidebar__marca">
           <Link
-            to={esAdmin ? '/admin' : '/admin/productos'}
+            to={esAdmin ? '/admin' : '/admin/boletas'}
             aria-label="Inicio del panel"
           >
             <img src="/img/img-index/logo1.png" alt="Level-Up Gamer" />
@@ -84,6 +78,9 @@ export default function AdminLayout() {
             )}
             <li>
               <NavLink to="/admin/productos">Productos</NavLink>
+            </li>
+            <li>
+              <NavLink to="/admin/boletas">Boletas</NavLink>
             </li>
             {esAdmin && (
               <li>

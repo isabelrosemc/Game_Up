@@ -46,7 +46,7 @@ describe('Área 10: Acceso según rol confirmado por backend', () => {
   it('10.2 Impide acceder al panel con un CLIENTE', async () => {
     prepararSesion('CLIENTE')
     montarPanel()
-    expect(await screen.findByText(/acceso reservado a administradores/i)).toBeInTheDocument()
+    expect(await screen.findByText(/acceso restringido al panel de gestión/i)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
   })
 })

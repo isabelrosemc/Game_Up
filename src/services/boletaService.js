@@ -47,5 +47,13 @@ export async function obtenerBoletaPorId(id) {
 
 export async function listarBoletas() {
   const { data } = await api.get('/boletas')
-  return Array.isArray(data) ? data : []
+  if (!Array.isArray(data)) throw new Error('Respuesta de boletas no válida.')
+  return data
+}
+
+// El historial del cliente nunca solicita /boletas (listado global).
+export async function listarMisBoletas() {
+  const { data } = await api.get('/boletas/mias')
+  if (!Array.isArray(data)) throw new Error('Respuesta de historial no válida.')
+  return data
 }
