@@ -44,7 +44,7 @@ export default function App() {
         <Route path="productos/:codigo" element={<DetalleProducto />} />
         <Route path="carrito" element={<Carrito />} />
         <Route path="checkout" element={<Checkout />} />
-        <Route path="compra/exitosa" element={<CompraExitosa />} />
+        <Route path="compra/exitosa/:id" element={<CompraExitosa />} />
         <Route path="compra/fallida" element={<CompraFallida />} />
         <Route path="login" element={<Login />} />
         <Route path="registro" element={<Registro />} />

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { obtenerProductos, precioConOferta } from '../utils/productos'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { listarProductos } from '../services/catalogoService'
+import { precioConOferta } from '../utils/productos'
 
 const CLAVE_CARRITO = 'levelup_carrito'
 const CarritoContext = createContext(null)
@@ -13,63 +14,75 @@ function leerCarrito() {
   }
 }
 
-// Vuelve a comprobar precio y stock por si administración los modificó.
-function actualizarConInventario(carrito) {
-  const inventario = obtenerProductos()
+function actualizarConCatalogo(carrito, catalogo) {
   return carrito.flatMap((item) => {
-    const producto = inventario.find((actual) => actual.codigo === item.codigo)
-    if (!producto || producto.stock <= 0) return []
-    return [{
-      ...producto,
-      precio: precioConOferta(producto),
-      cantidad: Math.min(Math.max(item.cantidad, 1), producto.stock),
-    }]
+    const producto = catalogo.find((p) => p.codigo === item.codigo)
+    const stock = Number(producto?.stock)
+    if (!producto || !Number.isFinite(stock) || stock < 1) return []
+    const cantidad = Math.min(Math.max(1, Number(item.cantidad) || 1), stock)
+    return [{ ...producto, precio: precioConOferta(producto), cantidad }]
   })
 }
 
 export function CarritoProvider({ children }) {
+  // El almacenamiento local guarda solo una copia de la selección; no es el inventario real.
   const [carrito, setCarrito] = useState(leerCarrito)
+  const version = useRef(0)
 
   useEffect(() => {
     localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito))
   }, [carrito])
 
-  const sincronizar = useCallback(() => {
-    setCarrito((actual) => {
-      const actualizado = actualizarConInventario(actual)
-      return JSON.stringify(actualizado) === JSON.stringify(actual) ? actual : actualizado
-    })
+  const sincronizar = useCallback(async () => {
+    const versionInicio = version.current
+    try {
+      const catalogo = await listarProductos()
+      if (versionInicio !== version.current) return false
+      setCarrito((actual) => actualizarConCatalogo(actual, catalogo))
+      return true
+    } catch {
+      // Si no hay backend, conservamos el carrito para que el usuario no pierda su selección.
+      // Checkout bloqueará el éxito de la compra cuando POST /boletas falle.
+      return false
+    }
   }, [])
 
   const agregar = (producto, cantidad = 1) => {
+    if (!producto?.codigo || Number(producto.stock) < 1) return
+    version.current += 1
     setCarrito((actual) => {
-      const actualizado = actualizarConInventario(actual)
-      const vigente = obtenerProductos().find((item) => item.codigo === producto.codigo)
-      if (!vigente || vigente.stock <= 0) return actualizado
-      const existe = actualizado.some((item) => item.codigo === vigente.codigo)
-      if (existe) {
-        return actualizado.map((item) => item.codigo === vigente.codigo
-          ? { ...item, cantidad: Math.min(item.cantidad + cantidad, vigente.stock) }
-          : item)
+      const limite = Number(producto.stock)
+      const aumento = Math.max(1, Number(cantidad) || 1)
+      const actualProducto = actual.find((item) => item.codigo === producto.codigo)
+      const nuevo = {
+        ...producto,
+        precio: precioConOferta(producto),
+        cantidad: Math.min((actualProducto?.cantidad ?? 0) + aumento, limite),
       }
-      return [...actualizado, {
-        ...vigente,
-        precio: precioConOferta(vigente),
-        cantidad: Math.min(cantidad, vigente.stock),
-      }]
+      return actualProducto
+        ? actual.map((item) => item.codigo === producto.codigo ? nuevo : item)
+        : [...actual, nuevo]
     })
   }
 
   const cambiarCantidad = (codigo, cantidad) => {
-    setCarrito((actual) => actualizarConInventario(actual).map((item) =>
-      item.codigo === codigo
-        ? { ...item, cantidad: Math.min(Math.max(cantidad, 1), item.stock) }
-        : item,
+    version.current += 1
+    setCarrito((actual) => actual.map((item) => item.codigo === codigo
+      ? { ...item, cantidad: Math.min(Math.max(Number(cantidad) || 1, 1), Number(item.stock) || 1) }
+      : item,
     ))
   }
 
-  const quitar = (codigo) => setCarrito((actual) => actual.filter((item) => item.codigo !== codigo))
-  const vaciar = () => setCarrito([])
+  const quitar = (codigo) => {
+    version.current += 1
+    setCarrito((actual) => actual.filter((item) => item.codigo !== codigo))
+  }
+
+  const vaciar = () => {
+    version.current += 1
+    setCarrito([])
+  }
+
   const cantidadTotal = carrito.reduce((total, item) => total + item.cantidad, 0)
   const subtotal = carrito.reduce((total, item) => total + item.precio * item.cantidad, 0)
 

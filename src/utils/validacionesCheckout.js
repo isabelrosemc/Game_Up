@@ -1,8 +1,8 @@
 import { COMUNAS_POR_REGION } from '../data/regiones'
 
-// Los dominios de correo que acepta la tienda.
+// El backend permite otros dominios: DUOC se utiliza solo para calcular el descuento.
 export function correoPermitido(correo = '') {
-  return /^[^\s@]+@(?:duoc\.cl|profesor\.duoc\.cl|gmail\.com)$/i.test(correo.trim())
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(correo.trim())
 }
 
 export function validarDatosCheckout(valores) {
@@ -10,7 +10,7 @@ export function validarDatosCheckout(valores) {
     return 'Completa nombre, apellidos y dirección.'
   }
   if (!correoPermitido(valores.correo)) {
-    return 'El correo debe ser @duoc.cl, @profesor.duoc.cl o @gmail.com.'
+    return 'Ingresa un correo electrónico válido.'
   }
   if (valores.telefono && !/^\+?[\d\s-]{8,16}$/.test(valores.telefono.trim())) {
     return 'Ingresa un teléfono válido o déjalo vacío.'

@@ -9,9 +9,8 @@ import { useCarrito } from '../../context/CarritoContext'
 import { opcionesEntrega } from '../../data/entregas'
 import { crearBoleta } from '../../services/boletaService'
 import { formatearPrecio } from '../../utils/formato'
-import { confirmarPedido, procesarPago } from '../../utils/pedidos'
+import { procesarPago } from '../../utils/pedidos'
 import { calcularDescuento } from '../../utils/precios'
-import { descontarStock, revisarCompra } from '../../utils/productos'
 import { validarDatosCheckout, validarTarjeta } from '../../utils/validacionesCheckout'
 
 const METODOS_PAGO = [
@@ -22,7 +21,7 @@ const METODOS_PAGO = [
 
 export default function Checkout() {
   const navegar = useNavigate()
-  const { usuario } = useAuth()
+  const { usuario, esCliente, esAdmin, validandoSesion } = useAuth()
   const { carrito, subtotal, cantidadTotal, vaciar, sincronizar } = useCarrito()
 
   const [valores, setValores] = useState({
@@ -42,8 +41,19 @@ export default function Checkout() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    sincronizar()
+    void sincronizar()
   }, [sincronizar])
+
+  // Si la sesión se restaura tras un refresh, precargar sus datos reales.
+  useEffect(() => {
+    if (!usuario) return
+    setValores((previos) => ({
+      ...previos,
+      nombre: previos.nombre || usuario.nombre || '',
+      apellidos: previos.apellidos || usuario.apellidos || '',
+      correo: usuario.correo || '',
+    }))
+  }, [usuario])
 
   const cambiarCampo = (campo, valor) => setValores((previos) => ({ ...previos, [campo]: valor }))
   const manejarCambio = (evento) => cambiarCampo(evento.target.name, evento.target.value)
@@ -53,14 +63,23 @@ export default function Checkout() {
   }
 
   const opcionEntrega = opcionesEntrega.find((opcion) => opcion.id === entrega) ?? opcionesEntrega[0]
-  const descuento = calcularDescuento(subtotal, valores.correo)
+  // El descuento depende de la cuenta autenticada, NO de un correo escrito en el formulario.
+  const descuento = usuario?.descuentoDuoc ? calcularDescuento(subtotal, usuario.correo) : 0
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault()
     if (procesando) return
     setError('')
+    if (!usuario || (!esCliente && !esAdmin)) {
+      setError('Debes iniciar sesión con una cuenta CLIENTE o ADMINISTRADOR para comprar.')
+      return
+    }
+    if (carrito.length === 0) {
+      setError('Tu carrito está vacío.')
+      return
+    }
 
-    const errorDatos = validarDatosCheckout(valores)
+    const errorDatos = validarDatosCheckout({ ...valores, correo: usuario.correo })
     if (errorDatos) { setError(errorDatos); return }
     if (metodoPago === 'tarjeta') {
       const errorTarjeta = validarTarjeta(tarjeta)
@@ -68,103 +87,57 @@ export default function Checkout() {
     }
     if (!acepta) { setError('Debes aceptar los términos y condiciones.'); return }
 
-    const revision = revisarCompra(carrito)
-    if (revision.error) {
-      setError(`${revision.error} Revisa tu carrito antes de pagar.`)
-      sincronizar()
-      return
-    }
-    if (revision.subtotal !== subtotal) {
-      setError('Los precios cambiaron. Revisa el resumen antes de volver a pagar.')
-      sincronizar()
-      return
-    }
-
     setProcesando(true)
-
     try {
-      const resultado = await procesarPago({
+      // Esta es una DEMOSTRACIÓN de pago, no un cobro bancario real.
+      const pagoSimulado = await procesarPago({
         metodoPago,
         tarjeta: metodoPago === 'tarjeta' ? tarjeta : null,
       })
-      if (!resultado.exito) {
-        navegar('/compra/fallida', { state: { motivo: resultado.motivo } })
+      if (!pagoSimulado.exito) {
+        navegar('/compra/fallida', { state: { motivo: pagoSimulado.motivo } })
         return
       }
 
-      const revisionFinal = revisarCompra(carrito)
-      if (revisionFinal.error || revisionFinal.subtotal !== revision.subtotal) {
-        setError(revisionFinal.error || 'Cambió el precio de un producto. Revisa el carrito.')
-        sincronizar()
-        return
-      }
-
-      let boletaBackend = null
-      try {
-        boletaBackend = await crearBoleta({
-          tipoEntrega: opcionEntrega.id,
-          detalles: carrito.map((item) => ({
-            codigo: item.codigo,
-            cantidad: item.cantidad,
-          })),
-        })
-      } catch (errBackend) {
-        const status = errBackend?.response?.status
-        if (status === 400 || status === 401 || status === 403 || status === 409) {
-          const msg =
-            errBackend?.response?.data?.error ??
-            errBackend?.response?.data?.message ??
-            'No se pudo registrar la boleta en el servidor.'
-          setError(msg)
-          sincronizar()
-          return
-        }
-      }
-
-      const resultadoPedido = await confirmarPedido(carrito, {
-        id: boletaBackend?.id ? `BOL-${boletaBackend.id}` : `LU-${Date.now()}`,
-        fecha: boletaBackend?.fecha ?? new Date().toISOString(),
-        cliente: {
-          nombre: valores.nombre.trim(),
-          apellidos: valores.apellidos.trim(),
-          correo: valores.correo.trim().toLowerCase(),
-          telefono: valores.telefono.trim(),
-          region: valores.region,
-          comuna: valores.comuna,
-          direccion: valores.direccion.trim(),
-        },
-        entrega: {
-          nombre: opcionEntrega.nombre,
-          costo: boletaBackend?.costoEnvio ?? opcionEntrega.costo,
-        },
-        metodoPago,
-        envio: boletaBackend?.costoEnvio ?? opcionEntrega.costo,
-        ...(typeof boletaBackend?.descuentoAplicado === 'number'
-          ? { descuento: boletaBackend.descuentoAplicado }
-          : {}),
-        ...(typeof boletaBackend?.total === 'number'
-          ? { total: boletaBackend.total }
-          : {}),
+      // ÚNICA operación que confirma la compra y reduce stock: transacción Spring Boot.
+      const boleta = await crearBoleta({
+        tipoEntrega: opcionEntrega.id,
+        detalles: carrito.map(({ codigo, cantidad }) => ({ codigo, cantidad })),
       })
 
-      if (resultadoPedido.error) {
-        setError(resultadoPedido.error)
-        sincronizar()
-        return
-      }
-
-      // Si se registró en MariaDB, descontar también la copia local para mantener sincronizado el estado local
-      if (boletaBackend) {
-        descontarStock(carrito)
-      }
-
       vaciar()
-      navegar('/compra/exitosa')
-    } catch {
-      setError('No pudimos guardar el pedido. Intenta nuevamente.')
+      navegar(`/compra/exitosa/${boleta.id}`, { replace: true })
+    } catch (errorCompra) {
+      const estado = errorCompra?.response?.status
+      const mensajeServidor = errorCompra?.response?.data?.detail ||
+        errorCompra?.response?.data?.message
+      if (estado === 401) {
+        setError('Tu sesión expiró. Inicia sesión nuevamente antes de comprar.')
+      } else if (estado === 403) {
+        setError('Tu usuario no tiene permiso para realizar compras.')
+      } else if (estado === 400 || estado === 409) {
+        setError(mensajeServidor || 'Hay un problema con el stock o los datos de tu compra. Revisa el carrito.')
+        void sincronizar()
+      } else if (!errorCompra?.response) {
+        setError('No pudimos confirmar la compra con el servidor. El carrito se conserva. Si hubo una interrupción, verifica tus boletas antes de reintentar.')
+      } else {
+        setError('No se pudo confirmar la boleta. Revisa tus boletas antes de volver a intentar la compra.')
+      }
     } finally {
       setProcesando(false)
     }
+  }
+
+  if (validandoSesion) {
+    return <main className="main-container"><p>Validando tu sesión...</p></main>
+  }
+
+  if (!usuario) {
+    return <main className="main-container"><h1 className="main-section-title">Inicia sesión para comprar</h1><p>Tu carrito permanecerá guardado.</p><Link to="/login" className="btn-primario">Ir al login</Link></main>
+  }
+
+  if (!esCliente && !esAdmin) {
+    return <main className="main-container"><h1 className="main-section-title">Compra no disponible</h1><p>El rol VENDEDOR solo puede consultar el catálogo y las boletas.</p><Link to="/productos" className="btn-primario">Volver al catálogo</Link></main>
   }
 
   if (carrito.length === 0) {
@@ -211,9 +184,9 @@ export default function Checkout() {
 
               <div className="campo-grupo">
                 <FormField id="correo" label="Correo electrónico" obligatorio
-                  ayuda="Solo @duoc.cl, @profesor.duoc.cl o @gmail.com"
-                  type="email" placeholder="nombre@duoc.cl" maxLength={100}
-                  value={valores.correo} onChange={manejarCambio} />
+                  ayuda="Correo de tu cuenta. El descuento DUOC se verifica en el servidor."
+                  type="email" placeholder="nombre@duoc.cl" maxLength={100} readOnly
+                  value={usuario.correo} onChange={manejarCambio} />
                 <FormField id="telefono" label="Teléfono" type="tel" placeholder="+56 9 1234 5678"
                   value={valores.telefono} onChange={manejarCambio} />
               </div>
@@ -273,6 +246,7 @@ export default function Checkout() {
 
               {metodoPago === 'tarjeta' && (
                 <div className="datos-tarjeta">
+                  <p>Solo para demostración: utiliza números ficticios. No ingreses datos de una tarjeta real.</p>
                   <div className="campo-grupo una-columna">
                     <FormField id="numero" label="Número de tarjeta" obligatorio type="text"
                       placeholder="0000 0000 0000 0000" maxLength={19}
@@ -332,8 +306,11 @@ export default function Checkout() {
             envio={opcionEntrega.costo}
           />
 
+          <p style={{ fontSize: '0.85rem', margin: '0.8rem 0' }}>
+            Entorno de demostración: no se efectúan cobros bancarios. El total definitivo lo calcula Spring Boot.
+          </p>
           <button type="submit" form="checkout-form" className="btn-primario btn-pagar" disabled={procesando}>
-            {procesando ? 'Procesando...' : 'Confirmar y pagar'}
+            {procesando ? 'Confirmando...' : 'Confirmar compra de prueba'}
           </button>
 
           <div className="metodos-pago">

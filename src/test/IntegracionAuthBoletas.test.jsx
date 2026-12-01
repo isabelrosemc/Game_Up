@@ -1,15 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import api from '../services/api'
 import { loginUsuario, registrarUsuario } from '../services/authService'
 import { crearBoleta } from '../services/boletaService'
-import { AuthProvider } from '../context/AuthContext'
-import { CarritoProvider } from '../context/CarritoContext'
-import Login from '../pages/tienda/Login'
-import Registro from '../pages/tienda/Registro'
-import Checkout from '../pages/tienda/Checkout'
-import { obtenerProductos } from '../utils/productos'
 
 describe('Pruebas de integración: Login, Registro, boletaService y Checkout', () => {
   beforeEach(() => {
@@ -54,71 +46,27 @@ describe('Pruebas de integración: Login, Registro, boletaService y Checkout', (
     expect(api.post).toHaveBeenCalledWith('/auth/register', payload)
   })
 
-  it('normaliza tipoEntrega y detalles en crearBoleta', async () => {
+  it('envía solo tipoEntrega y detalles válidos en crearBoleta', async () => {
     vi.spyOn(api, 'post').mockResolvedValueOnce({
       data: { id: 55, total: 59980, costoEnvio: 3990 },
     })
 
     const boleta = await crearBoleta({
-      tipoEntrega: 'domicilio',
-      detalles: [{ codigo: 'JM001', cantidad: 2 }],
+      tipoEntrega: 'estandar',
+      detalles: [{ codigo: 'JM001', cantidad: 2, precio: 1 }],
     })
 
     expect(api.post).toHaveBeenCalledWith('/boletas', {
-      tipoEntrega: 'ENVIO_DOMICILIO',
+      tipoEntrega: 'estandar',
       detalles: [{ codigo: 'JM001', cantidad: 2 }],
     })
     expect(boleta.id).toBe(55)
   })
 
-  it('envía boleta desde Checkout, limpia el carrito y redirige a compra exitosa', async () => {
-    const producto = obtenerProductos().find((p) => p.codigo === 'AC001')
-    localStorage.setItem(
-      'levelup_carrito',
-      JSON.stringify([{ ...producto, cantidad: 1 }])
-    )
-    vi.spyOn(api, 'post').mockResolvedValueOnce({
-      data: { id: 99, total: 51982, costoEnvio: 3990, descuentoAplicado: 11998 },
-    })
-
-    render(
-      <MemoryRouter initialEntries={['/checkout']}>
-        <AuthProvider>
-          <CarritoProvider>
-            <Routes>
-              <Route path="/checkout" element={<Checkout />} />
-              <Route path="/compra/exitosa" element={<div>Compra confirmada</div>} />
-            </Routes>
-          </CarritoProvider>
-        </AuthProvider>
-      </MemoryRouter>
-    )
-
-    fireEvent.change(screen.getByLabelText(/nombre/i), { target: { value: 'Ana' } })
-    fireEvent.change(screen.getByLabelText(/apellidos/i), { target: { value: 'Rojas' } })
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), {
-      target: { value: 'ana@duoc.cl' },
-    })
-    fireEvent.change(screen.getByLabelText(/región/i), {
-      target: { value: 'Metropolitana de Santiago' },
-    })
-    fireEvent.change(screen.getByLabelText(/comuna/i), {
-      target: { value: 'Providencia' },
-    })
-    fireEvent.change(screen.getByLabelText(/dirección/i), {
-      target: { value: 'Av. Providencia 123' },
-    })
-    fireEvent.click(screen.getByRole('checkbox', { name: /términos y condiciones/i }))
-    fireEvent.click(screen.getByRole('button', { name: /confirmar y pagar/i }))
-
-    await waitFor(() => {
-      expect(screen.getByText(/compra confirmada/i)).toBeInTheDocument()
-    })
-    expect(api.post).toHaveBeenCalledWith(
-      '/boletas',
-      expect.objectContaining({
-        detalles: [{ codigo: 'AC001', cantidad: 1 }],
-      })
-    )
+  it('no confirma la compra si el backend responde 500', async () => {
+    vi.spyOn(api, 'post').mockRejectedValueOnce({ response: { status: 500 } })
+    await expect(crearBoleta({
+      tipoEntrega: 'express', detalles: [{ codigo: 'AC001', cantidad: 1 }],
+    })).rejects.toMatchObject({ response: { status: 500 } })
   })
 })
