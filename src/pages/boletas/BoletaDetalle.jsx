@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { obtenerBoletaPorId } from '../../services/boletaService'
-import { formatearPrecio } from '../../utils/formato'
+import { formatearPrecio, mostrarFechaBoleta } from '../../utils/formato'
 import { mensajeErrorApi } from '../../utils/mensajeErrorApi'
-import { mostrarFechaBoleta } from './ListaBoletas'
 import '../../styles/boletas.css'
 
 function datosDetalle(item) {
@@ -20,24 +19,23 @@ export default function BoletaDetalle({ propia = false }) {
   const { id } = useParams()
   const { usuario, esCliente, esAdmin, esVendedor, validandoSesion } = useAuth()
   const autorizado = propia ? Boolean(usuario && (esCliente || esAdmin)) : Boolean(esAdmin || esVendedor)
-  const [boleta, setBoleta] = useState(null)
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState('')
+  const [consulta, setConsulta] = useState(null)
+  const clave = `${id}:${usuario?.id ?? 'anonimo'}:${propia}`
+  const actual = consulta?.clave === clave ? consulta : null
+  const boleta = actual?.boleta ?? null
+  const error = actual?.error ?? ''
+  const cargando = !actual
   const volver = propia ? '/mis-compras' : '/admin/boletas'
 
   useEffect(() => {
     if (validandoSesion || !autorizado) return
     let activo = true
-    setBoleta(null)
-    setError('')
-    setCargando(true)
     // El servidor autoriza la consulta por ID. Un CLIENTE no puede ver boletas ajenas.
     obtenerBoletaPorId(id)
-      .then((datos) => { if (activo) setBoleta(datos) })
-      .catch((err) => { if (activo) setError(mensajeErrorApi(err, 'No se pudo consultar la boleta.')) })
-      .finally(() => { if (activo) setCargando(false) })
+      .then((datos) => { if (activo) setConsulta({ clave, boleta: datos, error: '' }) })
+      .catch((err) => { if (activo) setConsulta({ clave, boleta: null, error: mensajeErrorApi(err, 'No se pudo consultar la boleta.') }) })
     return () => { activo = false }
-  }, [id, autorizado, validandoSesion])
+  }, [id, clave, autorizado, validandoSesion])
 
   if (validandoSesion) return <main className="main-container"><p role="status">Validando sesión...</p></main>
   if (!autorizado) return <main className="main-container"><h1>Acceso no autorizado</h1><Link to="/">Volver a la tienda</Link></main>

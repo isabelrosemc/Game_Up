@@ -20,6 +20,11 @@ const METODOS_PAGO = [
 ]
 
 export default function Checkout() {
+  const { usuario } = useAuth()
+  return <CheckoutContenido key={usuario?.id ?? 'sin-sesion'} />
+}
+
+function CheckoutContenido() {
   const navegar = useNavigate()
   const { usuario, esCliente, esAdmin, validandoSesion } = useAuth()
   const { carrito, subtotal, cantidadTotal, vaciar, sincronizar } = useCarrito()
@@ -44,16 +49,7 @@ export default function Checkout() {
     void sincronizar()
   }, [sincronizar])
 
-  // Si la sesión se restaura tras un refresh, precargar sus datos reales.
-  useEffect(() => {
-    if (!usuario) return
-    setValores((previos) => ({
-      ...previos,
-      nombre: previos.nombre || usuario.nombre || '',
-      apellidos: previos.apellidos || usuario.apellidos || '',
-      correo: usuario.correo || '',
-    }))
-  }, [usuario])
+  // La clave del formulario cambia al cambiar el usuario; los datos se inicializan una sola vez.
 
   const cambiarCampo = (campo, valor) => setValores((previos) => ({ ...previos, [campo]: valor }))
   const manejarCambio = (evento) => cambiarCampo(evento.target.name, evento.target.value)

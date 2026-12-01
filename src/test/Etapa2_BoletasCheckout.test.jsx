@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import api from '../services/api'
 import { CarritoProvider, useCarrito } from '../context/CarritoContext'
@@ -108,17 +108,17 @@ describe('Etapa 2: compras exclusivamente confirmadas por Spring Boot', () => {
     expect(screen.getByTestId('codigo')).toHaveTextContent('NUEVO123')
   })
 
-  it('exige autenticación para mostrar checkout', () => {
+  it('exige autenticación para mostrar checkout', async () => {
     auth.usuario = null
     auth.esCliente = false
-    montarCheckout()
+    await act(async () => { montarCheckout() })
     expect(screen.getByRole('heading', { name: /inicia sesión para comprar/i })).toBeInTheDocument()
   })
 
-  it('no habilita compras con rol VENDEDOR', () => {
+  it('no habilita compras con rol VENDEDOR', async () => {
     auth.usuario = { id: 7, rol: 'VENDEDOR' }
     auth.esCliente = false
-    montarCheckout()
+    await act(async () => { montarCheckout() })
     expect(screen.getByRole('heading', { name: /compra no disponible/i })).toBeInTheDocument()
   })
 })

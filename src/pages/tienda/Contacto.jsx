@@ -19,9 +19,10 @@ export default function Contacto() {
   const guardarMensaje = async (mensaje) => {
     // EVALUACIÓN 3: reemplazar por la llamada al backend (confirmar la ruta con el equipo de backend)
     // await axios.post('URL_DEL_BACKEND/mensajes', mensaje)
-    let previos = []
+    let previos
     try {
-      previos = JSON.parse(localStorage.getItem(CLAVE_MENSAJES)) || []
+      const guardados = JSON.parse(localStorage.getItem(CLAVE_MENSAJES))
+      previos = Array.isArray(guardados) ? guardados : []
     } catch {
       previos = []
     }

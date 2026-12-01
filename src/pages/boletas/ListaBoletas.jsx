@@ -2,17 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { listarBoletas, listarMisBoletas } from '../../services/boletaService'
-import { formatearPrecio } from '../../utils/formato'
+import { formatearPrecio, mostrarFechaBoleta } from '../../utils/formato'
 import { mensajeErrorApi } from '../../utils/mensajeErrorApi'
 import '../../styles/boletas.css'
-
-export function mostrarFechaBoleta(fecha) {
-  if (!fecha) return '—'
-  const fechaValida = new Date(fecha)
-  return Number.isNaN(fechaValida.getTime())
-    ? String(fecha).replace('T', ' ')
-    : new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short' }).format(fechaValida)
-}
 
 // El listado del vendedor/admin se obtiene exclusivamente de /boletas.
 // El historial del cliente se obtiene exclusivamente de /boletas/mias.

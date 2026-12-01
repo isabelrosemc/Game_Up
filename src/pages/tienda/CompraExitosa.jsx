@@ -18,24 +18,21 @@ function detalleVisual(detalle) {
 export default function CompraExitosa() {
   const { id } = useParams()
   const { usuario, validandoSesion } = useAuth()
-  const [boleta, setBoleta] = useState(null)
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState('')
+  const [consulta, setConsulta] = useState(null)
+  const clave = `${id}:${usuario?.id ?? 'anonimo'}`
+  const actual = consulta?.clave === clave ? consulta : null
+  const boleta = actual?.boleta ?? null
+  const error = actual?.error ?? ''
+  const cargando = Boolean(usuario && !actual)
 
   useEffect(() => {
-    if (validandoSesion) return
-    if (!usuario) {
-      setCargando(false)
-      return
-    }
+    if (validandoSesion || !usuario) return
     let activo = true
-    setCargando(true)
     obtenerBoletaPorId(id)
-      .then((datos) => { if (activo) setBoleta(datos) })
-      .catch(() => { if (activo) setError('No pudimos recuperar la boleta desde MariaDB. Comprueba tu sesión e inténtalo nuevamente.') })
-      .finally(() => { if (activo) setCargando(false) })
+      .then((datos) => { if (activo) setConsulta({ clave, boleta: datos, error: '' }) })
+      .catch(() => { if (activo) setConsulta({ clave, boleta: null, error: 'No pudimos recuperar la boleta desde MariaDB. Comprueba tu sesión e inténtalo nuevamente.' }) })
     return () => { activo = false }
-  }, [id, usuario, validandoSesion])
+  }, [id, clave, validandoSesion, usuario])
 
   if (validandoSesion || cargando) {
     return <main className="main-container"><p>Consultando la boleta en el servidor...</p></main>
@@ -57,9 +54,9 @@ export default function CompraExitosa() {
       <PasosCompra actual={4} />
       <div className="checkout-card">
         <p className="form-mensaje exito" role="status">
-          ¡Tu compra se ha registrado exitosamente! Puedes consultar
-          los detalles de tu pedido en el comprobante que aparece a continuación.
+          ¡Tu compra se ha registrado exitosamente! Puedes consultar los detalles de tu pedido en el comprobante que aparece a continuación.
         </p>
+        <p className="text-muted small">Compra de demostración. No se han realizado cargos bancarios.</p>
         <p style={{ margin: '1.5rem 0 1rem' }}>N° de boleta: <strong>BOL-{boleta.id}</strong></p>
         <div className="mini-lista-productos">
           {detalles.map((item) => (

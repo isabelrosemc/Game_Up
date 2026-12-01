@@ -26,9 +26,6 @@ export default function AdminUsuarios() {
   useEffect(() => {
     let activo = true
 
-    setCargando(true)
-    setError('')
-
     listarUsuarios()
       .then((lista) => {
         if (!activo) return
