@@ -1,11 +1,34 @@
-import { Link } from 'react-router-dom';
-// Importación exacta según tu línea 4 de productos.js:
-import { obtenerProductos } from '../../utils/productos';
-import { obtenerUsuarios } from '../../utils/usuarios';
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { listarProductos } from '../../services/catalogoService'
+import { listarUsuarios } from '../../services/usuarioService'
+import { mensajeErrorApi } from '../../utils/mensajeErrorApi'
 
 export default function AdminDashboard() {
-  const productos = obtenerProductos()
-  const usuarios = obtenerUsuarios()
+  const [productos, setProductos] = useState([])
+  const [usuarios, setUsuarios] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let activo = true
+    async function cargar() {
+      try {
+        const [inventario, comunidad] = await Promise.all([
+          listarProductos(), listarUsuarios(),
+        ])
+        if (!activo) return
+        setProductos(inventario)
+        setUsuarios(comunidad)
+      } catch (err) {
+        if (activo) setError(mensajeErrorApi(err, 'No fue posible cargar el resumen administrativo.'))
+      } finally {
+        if (activo) setCargando(false)
+      }
+    }
+    cargar()
+    return () => { activo = false }
+  }, [])
 
   // Regla de negocio oficial: productos en o por debajo de su stock crítico
   const productosEnAlerta = productos.filter(
@@ -14,6 +37,8 @@ export default function AdminDashboard() {
 
   return (
     <div className="container-fluid py-4 px-md-4 text-light">
+      {error && <p className="alert alert-danger" role="alert">{error}</p>}
+      {cargando && <p role="status">Cargando resumen desde MariaDB...</p>}
       {/* 1. Encabezado principal */}
       <header className="pb-3 mb-4">
         <h1 className="h3 fw-bold text-uppercase m-0 tracking-wide">
@@ -39,7 +64,7 @@ export default function AdminDashboard() {
                     INVENTARIO
                   </span>
                   <span className="display-4 fw-bold text-info d-block my-2">
-                    {productos.length}
+                    {cargando || error ? '—' : productos.length}
                   </span>
                   <p className="card-text text-secondary small mb-3">
                     Productos activos en la tienda
@@ -64,7 +89,7 @@ export default function AdminDashboard() {
                     COMUNIDAD
                   </span>
                   <span className="display-4 fw-bold text-primary d-block my-2">
-                    {usuarios.length}
+                    {cargando || error ? '—' : usuarios.length}
                   </span>
                   <p className="card-text text-secondary small mb-3">
                     Usuarios registrados en la plataforma
@@ -94,7 +119,7 @@ export default function AdminDashboard() {
                     )}
                   </div>
                   <span className="display-4 fw-bold text-danger d-block my-2">
-                    {productosEnAlerta.length}
+                    {cargando || error ? '—' : productosEnAlerta.length}
                   </span>
                   <p className="card-text text-secondary small mb-0">
                     Artículos con inventario mínimo

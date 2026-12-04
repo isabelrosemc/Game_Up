@@ -9,9 +9,12 @@ import { formatearPrecio } from '../../utils/formato'
 const MAX_CANTIDAD = 5
 
 export default function DetalleProducto() {
-  // Código que viene en la URL: /productos/:codigo
+  // Cambiar de producto remonta la selección y reinicia la cantidad a una unidad.
   const { codigo } = useParams()
+  return <DetalleProductoContenido key={codigo} codigo={codigo} />
+}
 
+function DetalleProductoContenido({ codigo }) {
   const { agregar } = useCarrito()
   const [cantidad, setCantidad] = useState(1)
   const [todos, setTodos] = useState(() => obtenerProductos())
@@ -32,11 +35,6 @@ export default function DetalleProducto() {
       activo = false
     }
   }, [])
-
-  // Reinicia la cantidad seleccionada al cambiar de producto en la URL
-  useEffect(() => {
-    setCantidad(1)
-  }, [codigo])
 
   const producto = todos.find((item) => item.codigo === codigo)
   const otros = todos.filter((item) => item.codigo !== codigo)

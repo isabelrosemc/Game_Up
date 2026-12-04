@@ -1,0 +1,23 @@
+/* Consultas de órdenes: un mismo diseño para gestión y cuenta del cliente. */
+.boletas-vista { max-width: 1200px; margin: 1.5rem auto; padding: 1rem; color: #f4f5f7; }
+.boletas-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
+.boletas-cabecera h1 { font-family: var(--fuente-titulos, inherit); font-size: clamp(1.3rem, 3vw, 1.9rem); }
+.boletas-cabecera p { margin: .5rem 0 0; color: #b7bec8; }
+.boletas-tabla-scroll { width: 100%; overflow-x: auto; border: 1px solid #303642; border-radius: 10px; }
+.boletas-tabla { width: 100%; border-collapse: collapse; min-width: 660px; background: #111317; }
+.boletas-tabla th, .boletas-tabla td { text-align: left; padding: .9rem .85rem; border-bottom: 1px solid #292d35; vertical-align: middle; }
+.boletas-tabla th { background: #1d222a; font-size: .8rem; letter-spacing: .03em; text-transform: uppercase; }
+.boletas-tabla tr:last-child td { border-bottom: none; }
+.boletas-enlace { color: #60b0ff; text-decoration: underline; text-underline-offset: 3px; }
+.boletas-enlace:hover { color: #99d0ff; }
+.boletas-detalle { border: 1px solid #303642; border-radius: 10px; background: #101216; padding: clamp(.9rem, 2vw, 1.6rem); }
+.boletas-resumen, .boletas-totales { display: grid; gap: .7rem; margin: 0 0 1.5rem; }
+.boletas-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.boletas-resumen > div, .boletas-totales > div { display: flex; gap: .5rem; justify-content: space-between; }
+.boletas-resumen > div { flex-direction: column; }
+.boletas-resumen dt, .boletas-totales dt { color: #bbc1ca; font-weight: 500; }
+.boletas-resumen dd, .boletas-totales dd { margin: 0; font-weight: 600; }
+.boletas-totales { max-width: 460px; margin: 1.5rem 0 0 auto; }
+.boletas-total { border-top: 1px solid #4c5562; padding-top: .75rem; font-size: 1.15rem; }
+.boletas-total dd { color: #38f536; }
+@media (max-width: 680px) { .boletas-cabecera { align-items: flex-start; flex-direction: column; } .boletas-resumen { grid-template-columns: 1fr; } }

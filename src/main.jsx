@@ -22,7 +22,6 @@ import { AuthProvider } from './context/AuthContext.jsx'
 // --- REPARACIÓN AUTOMÁTICA DE DATOS ---
 // Importa tus datos originales con todas las imágenes y propiedades
 import { productosIniciales } from './data/productos'
-import { obtenerUsuarios } from './utils/usuarios'
 
 // Si se limpió localStorage, restaura los productos completos con sus imágenes
 if (!localStorage.getItem('levelupgamer_productos') && !localStorage.getItem('levelup_productos')) {
@@ -30,9 +29,11 @@ if (!localStorage.getItem('levelupgamer_productos') && !localStorage.getItem('le
   localStorage.setItem('levelup_productos', JSON.stringify(productosIniciales))
 }
 
-// Ejecuta la lectura de usuarios: si no existen, los genera en localStorage
-if (typeof obtenerUsuarios === 'function') {
-  obtenerUsuarios()
+// Limpiar cuentas de demostración antiguas, que incluían contraseñas en claro.
+try {
+  localStorage.removeItem('levelupgamer_usuarios')
+} catch {
+  // Storage puede estar bloqueado por el navegador.
 }
 // --------------------------------------
 

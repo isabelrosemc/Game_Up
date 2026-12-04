@@ -21,10 +21,15 @@ export default function Navbar() {
 
   const cerrarMenu = () => setAbierto(false)
 
-  const salir = () => {
-    cerrarSesion()
-    cerrarMenu()
-    navegar('/')
+  const salir = async () => {
+    try {
+      await cerrarSesion()
+    } catch {
+      window.alert('Se cerró la sesión local, pero no pudimos confirmar la revocación en el servidor.')
+    } finally {
+      cerrarMenu()
+      navegar('/')
+    }
   }
 
   const nombreVisible =
@@ -89,9 +94,12 @@ export default function Navbar() {
               <>
                 <span className="user-name">Hola, {nombreVisible}</span>
                 {esVendedor && !esAdmin && (
-                  <Link to="/admin/productos" onClick={cerrarMenu}>
+                  <Link to="/admin/boletas" onClick={cerrarMenu}>
                     Panel Vendedor
                   </Link>
+                )}
+                {!esAdmin && !esVendedor && (
+                  <Link to="/mis-compras" onClick={cerrarMenu}>Mis compras</Link>
                 )}
                 {esAdmin && (
                   <Link to="/admin" onClick={cerrarMenu}>

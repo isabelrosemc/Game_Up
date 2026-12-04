@@ -23,6 +23,8 @@ import AdminProductos from './pages/admin/AdminProductos'
 import AdminProductoForm from './pages/admin/AdminProductoForm'
 import AdminUsuarios from './pages/admin/AdminUsuarios'
 import AdminUsuarioForm from './pages/admin/AdminUsuarioForm'
+import ListaBoletas from './pages/boletas/ListaBoletas'
+import BoletaDetalle from './pages/boletas/BoletaDetalle'
 
 function NoEncontrada() {
   return <main className="main-container"><h1>Página no encontrada</h1></main>
@@ -44,8 +46,10 @@ export default function App() {
         <Route path="productos/:codigo" element={<DetalleProducto />} />
         <Route path="carrito" element={<Carrito />} />
         <Route path="checkout" element={<Checkout />} />
-        <Route path="compra/exitosa" element={<CompraExitosa />} />
+        <Route path="compra/exitosa/:id" element={<CompraExitosa />} />
         <Route path="compra/fallida" element={<CompraFallida />} />
+        <Route path="mis-compras" element={<ListaBoletas propias />} />
+        <Route path="mis-compras/:id" element={<BoletaDetalle propia />} />
         <Route path="login" element={<Login />} />
         <Route path="registro" element={<Registro />} />
         <Route path="*" element={<NoEncontrada />} />
@@ -54,6 +58,8 @@ export default function App() {
       <Route path="admin" element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
         <Route path="productos" element={<AdminProductos />} />
+        <Route path="boletas" element={<ListaBoletas />} />
+        <Route path="boletas/:id" element={<BoletaDetalle />} />
         <Route path="productos/nuevo" element={<AdminProductoForm />} />
         <Route path="productos/editar/:codigo" element={<AdminProductoForm />} />
         <Route path="usuarios" element={<AdminUsuarios />} />

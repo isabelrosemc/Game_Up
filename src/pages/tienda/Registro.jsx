@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import FormField from '../../components/FormField'
+import { useAuth } from '../../context/AuthContext'
 import RegionComuna from '../../components/RegionComuna'
 import Aviso from '../../components/Aviso'
 import { registrarUsuario } from '../../services/authService'
-import { guardarUsuarios, obtenerUsuarios } from '../../utils/usuarios'
 import { normalizarRun, calcularEdad, runValido } from '../../utils/validacionesUsuario'
 import { COMUNAS_POR_REGION } from '../../data/regiones'
 
@@ -21,6 +21,7 @@ const VALORES_INICIALES = {
 }
 
 export default function Registro() {
+  const { usuario, esAdmin, esVendedor, validandoSesion } = useAuth()
   const [valores, setValores] = useState(VALORES_INICIALES)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
@@ -34,58 +35,10 @@ export default function Registro() {
     setError('')
   }
 
-  const guardarUsuario = async (usuario) => {
-    const payloadBackend = {
-      run: usuario.run,
-      nombre: usuario.nombre,
-      apellidos: usuario.apellidos,
-      correo: usuario.correo,
-      contrasena: usuario.contrasena,
-      fechaNacimiento: usuario.fechaNacimiento,
-      region: usuario.region,
-      comuna: usuario.comuna,
-      direccion: usuario.direccion,
-    }
-
-    try {
-      await registrarUsuario(payloadBackend)
-      const existentes = obtenerUsuarios()
-      const sinDuplicado = existentes.filter(
-        (u) =>
-          normalizarRun(u.run) !== usuario.run &&
-          u.correo?.toLowerCase() !== usuario.correo
-      )
-      guardarUsuarios([...sinDuplicado, usuario])
-    } catch (err) {
-      const status = err?.response?.status
-      const mensajeBackend =
-        err?.response?.data?.error ??
-        err?.response?.data?.message ??
-        ''
-
-      if (status === 400 || status === 409) {
-        throw new Error(
-          mensajeBackend || 'No se pudo completar el registro. Verifica tus datos.'
-        )
-      }
-
-      // Respaldo local solo si el backend no está disponible por red
-      if (!err?.response) {
-        guardarUsuarios([...obtenerUsuarios(), usuario])
-        return
-      }
-
-      throw new Error(
-        mensajeBackend || 'Ocurrió un error al registrar la cuenta.'
-      )
-    }
-  }
-
   const manejarEnvio = async (evento) => {
     evento.preventDefault()
     if (enviando) return
 
-    const usuarios = obtenerUsuarios()
     const run = normalizarRun(valores.run)
     const correo = valores.correo.trim().toLowerCase()
 
@@ -93,24 +46,12 @@ export default function Registro() {
       setError('Ingresa un RUN válido, incluido su dígito verificador.')
       return
     }
-    if (usuarios.some((u) => normalizarRun(u.run) === run)) {
-      setError('Ese RUN ya está registrado.')
-      return
-    }
-    if (usuarios.some((u) => u.correo?.toLowerCase() === correo)) {
-      setError('Ese correo ya está registrado.')
-      return
-    }
-    if (
-      !['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'].some((dominio) =>
-        correo.endsWith(dominio)
-      )
-    ) {
-      setError('Ingresa un correo válido de Duoc o Gmail.')
-      return
-    }
     if (calcularEdad(valores.fechaNacimiento) < 18) {
       setError('Debes tener al menos 18 años para registrarte.')
+      return
+    }
+    if (valores.contrasena.length < 8 || valores.contrasena.length > 72) {
+      setError('La contraseña debe tener entre 8 y 72 caracteres.')
       return
     }
     if (!COMUNAS_POR_REGION[valores.region]?.includes(valores.comuna)) {
@@ -123,9 +64,8 @@ export default function Registro() {
     setMensaje('')
 
     try {
-      await guardarUsuario({
+      await registrarUsuario({
         run,
-        tipoUsuario: 'Cliente',
         nombre: valores.nombre.trim(),
         apellidos: valores.apellidos.trim(),
         correo,
@@ -139,10 +79,27 @@ export default function Registro() {
       setMensaje('Cuenta creada con éxito')
       setError('')
     } catch (err) {
-      setError(err?.message || 'No se pudo crear la cuenta.')
+      const status = err?.response?.status
+      if (!err?.response && !status) {
+        setError('No se pudo conectar al servidor. Revisa que Spring Boot esté encendido.')
+      } else if (status === 409) {
+        setError(err?.response?.data?.detail || 'El correo o RUN ya está registrado.')
+      } else {
+        setError(err?.response?.data?.detail || err?.message || 'No se pudo crear la cuenta.')
+      }
     } finally {
       setEnviando(false)
     }
+  }
+
+  // Una persona autenticada debe cerrar sesión antes de crear otra cuenta.
+  if (validandoSesion) {
+    return <main className="auth-section"><p>Validando sesión...</p></main>
+  }
+
+  if (usuario) {
+    const destino = esAdmin ? '/admin' : esVendedor ? '/admin/boletas' : '/'
+    return <Navigate to={destino} replace />
   }
 
   return (
@@ -159,11 +116,11 @@ export default function Registro() {
           id="run"
           label="RUN"
           obligatorio
-          ayuda="Sin puntos ni guion. Entre 8 y 9 caracteres."
+          ayuda="RUN chileno válido; puedes escribirlo con o sin puntos y guion."
           type="text"
           placeholder="19011022K"
-          minLength={8}
-          maxLength={9}
+          minLength={7}
+          maxLength={12}
           value={valores.run}
           onChange={manejarCambio}
         />
@@ -191,7 +148,7 @@ export default function Registro() {
           id="correo"
           label="Correo electrónico"
           obligatorio
-          ayuda="Solo @duoc.cl, @profesor.duoc.cl o @gmail.com."
+          ayuda="Usa un correo válido. Los dominios Duoc habilitan el descuento institucional."
           type="email"
           placeholder="correo@duoc.cl"
           maxLength={100}
@@ -202,11 +159,11 @@ export default function Registro() {
           id="contrasena"
           label="Contraseña"
           obligatorio
-          ayuda="Entre 4 y 10 caracteres."
+          ayuda="Entre 8 y 72 caracteres."
           type="password"
           placeholder="Crea una contraseña"
-          minLength={4}
-          maxLength={10}
+          minLength={8}
+          maxLength={72}
           value={valores.contrasena}
           onChange={manejarCambio}
         />

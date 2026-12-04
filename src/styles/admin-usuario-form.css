@@ -1,0 +1,91 @@
+/* Formulario administrativo de usuarios. Aisla estilos para no afectar Login,
+   Registro, Checkout ni el formulario de productos. */
+.admin-usuario-form {
+  width: 100%;
+  max-width: 1180px;
+  margin-top: 1.5rem;
+  padding: 1.75rem;
+  border: 1px solid #242c35;
+  border-radius: 12px;
+  background: #0b0d11;
+}
+
+.admin-usuario-form .row > [class*="col-"] {
+  min-width: 0;
+}
+
+.admin-usuario-form .form-group {
+  margin-bottom: 0;
+  width: 100%;
+}
+
+.admin-usuario-form .form-group label,
+.admin-usuario-form .form-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #f3f5f7;
+}
+
+/* Abarca input sin atributo type, input date, email, password,
+   textarea y los selects Bootstrap. */
+.admin-usuario-form .form-group input,
+.admin-usuario-form .form-group textarea,
+.admin-usuario-form .form-select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #39434f;
+  border-radius: 8px;
+  background-color: #20262d;
+  color: #f6f8fa;
+  font-family: var(--fuente-cuerpo, sans-serif);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  box-shadow: none;
+}
+
+.admin-usuario-form .form-group textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.admin-usuario-form .form-group input[type="date"] {
+  color-scheme: dark;
+}
+
+.admin-usuario-form .form-group input:focus,
+.admin-usuario-form .form-group textarea:focus,
+.admin-usuario-form .form-select:focus {
+  outline: none;
+  border-color: var(--color-azul, #1e90ff);
+  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.16);
+}
+
+.admin-usuario-form .form-group input.campo-invalido,
+.admin-usuario-form .form-group textarea.campo-invalido,
+.admin-usuario-form .form-select.is-invalid {
+  border-color: #ff5c66;
+}
+
+.admin-usuario-form .form-group input:disabled,
+.admin-usuario-form .form-select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.admin-usuario-form .error-message {
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 767.98px) {
+  .admin-usuario-form {
+    padding: 1rem;
+    margin-top: 1rem;
+  }
+}

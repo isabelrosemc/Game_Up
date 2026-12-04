@@ -3,82 +3,67 @@ import {
   obtenerTokenSesion,
   actualizarSesionConRespuestaAuth,
   limpiarSesionLocal,
-} from '../context/AuthContext'
+} from './sessionStore'
+
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: API_BASE_URL,
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 })
+
+const esRutaAuth = (url = '') =>
+  ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout']
+    .some((ruta) => url.includes(ruta))
 
 let promesaRefresh = null
 
-async function solicitarRefreshToken() {
+// Un único refresh para peticiones simultáneas y para StrictMode de React.
+export function renovarSesion() {
   if (!promesaRefresh) {
-    promesaRefresh = axios
-      .post(
-        'http://localhost:8080/api/auth/refresh',
-        {},
-        {
-          withCredentials: true,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      )
-      .then(({ data }) => {
-        if (data?.token) {
-          actualizarSesionConRespuestaAuth(data)
-        }
-        return data?.token ?? null
-      })
-      .catch((err) => {
-        limpiarSesionLocal()
-        throw err
-      })
-      .finally(() => {
-        promesaRefresh = null
-      })
+    promesaRefresh = axios.post(`${API_BASE_URL}/auth/refresh`, {}, {
+      withCredentials: true,
+    }).then(({ data }) => {
+      actualizarSesionConRespuestaAuth(data)
+      return data
+    }).catch((error) => {
+      limpiarSesionLocal()
+      throw error
+    }).finally(() => {
+      promesaRefresh = null
+    })
   }
   return promesaRefresh
 }
 
 api.interceptors.request.use((config) => {
-  const token = obtenerTokenSesion()
-  if (token) {
-    config.headers = config.headers ?? {}
-    config.headers.Authorization = `Bearer ${token}`
+  config.headers = config.headers ?? {}
+  if (esRutaAuth(config.url)) {
+    delete config.headers.Authorization
+    return config
   }
+
+  const token = obtenerTokenSesion()
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  else delete config.headers.Authorization
   return config
 })
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error?.config
-    const status = error?.response?.status
-    const url = originalRequest?.url ?? ''
-
-    const esRutaAuth =
-      url.includes('/auth/login') ||
-      url.includes('/auth/register') ||
-      url.includes('/auth/refresh') ||
-      url.includes('/auth/logout')
-
-    if (status === 401 && originalRequest && !originalRequest._retry && !esRutaAuth) {
-      originalRequest._retry = true
+    const original = error?.config
+    if (error?.response?.status === 401 && original && !original._retry && !esRutaAuth(original.url)) {
+      original._retry = true
       try {
-        const nuevoToken = await solicitarRefreshToken()
-        if (nuevoToken) {
-          originalRequest.headers = originalRequest.headers ?? {}
-          originalRequest.headers.Authorization = `Bearer ${nuevoToken}`
-          return api(originalRequest)
-        }
+        const datos = await renovarSesion()
+        original.headers.Authorization = `Bearer ${datos.token}`
+        return api(original)
       } catch {
-        // Si el refresh token expiró o fue revocado, se deja propagar el 401
+        // La sesión ya fue limpiada; entregar el error al componente.
       }
     }
-
     return Promise.reject(error)
   }
 )
